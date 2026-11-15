@@ -27,7 +27,7 @@ A personal, local-first Mac app for net worth, accounts, goals, spending and a L
   - Spending: `Transaction`, `Spending`, `Splits`, `FlexBudget`, `BudgetSchedule`, `CategoryRules`, `CategoryGuess`, `TransactionSearch`, `QuickSearch` (⌘K), `MerchantDomain` (logos), `PendingDecisions` (Review's undo)
   - Life: `LifeGoals`, `Habits`, `HabitTrends`, `HabitReminderLink`, `WeeklyReview`, `ReminderAgenda`, `ReminderListNames`, `ReminderRepeat`, `CalendarWeek`, `FreeTime`, `Playbook`, `PlaybookPurchases`, `PlaybookReminderLink`
   - Notes: `Notes`
-  - Other: `StoreGuard`, `LockPolicy`, `ClaudeChanges` and `ClaudeUpkeep` (what Claude may change, and undo), `SyntheticData`
+  - Other: `StoreGuard`, `LockPolicy`, `ClaudeChanges`, `ClaudeUpkeep` and `EventCalendars` (what Claude may change, which calendar, and undo), `SyntheticData`
 - **`App/`** — the SwiftUI app. `CompassApp.swift` is the entry point, with `RootView`, `Navigation` (screens) and `AppCommands` beside it; debug launch arguments are parsed in `Debug/DebugSupport.swift`.
   - `Store/` — SwiftData records (`*Record(s)`), `CompassStore` (and `+Transactions`), `NetWorthCache`, `PayCache` (paychecks) and `SearchCache` (what ⌘K searches), read off the main thread, `BackupExport`
   - `Claude/` — `ClaudeEndpoint` (MCP over localhost), `ClaudeTools` (the `ClaudeTool` registry), `ClaudeReadTools` and Money/Pay/Life (reads), `ClaudeChangeTools` and other `Claude*Tools` (writes, undo), `ClaudeAccess`. `Sync/` — `SyncService`, `Keychain`. `Lock/` — `AppLock`, `LockView`. `Reminders/` — `RemindersService`, `PlaybookReminders`, `CalendarService` (EventKit)

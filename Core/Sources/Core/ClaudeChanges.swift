@@ -514,13 +514,21 @@ public enum ClaudeRules {
         guard end.timeIntervalSince(start) <= longestEvent else { throw ClaudeRefusal("An event can be at most 14 days long.") }
     }
 
-    /// The events Claude made: each it created, and each brought back by undoing a delete.
+    /// The events Claude made: each it created, each brought back by undoing
+    /// a delete, and the new identifiers of its own it moved to another
+    /// calendar (a move to another account can change them). The log is newest first.
     public static func ownEvents(_ log: [ClaudeActivity]) -> Set<String> {
         var own: Set<String> = []
-        for entry in log {
-            if case .eventCreated(let event) = entry.change {
+        for entry in log.reversed() {
+            switch entry.change {
+            case .eventCreated(let event):
                 own.insert(event.id)
                 if let external = event.externalID { own.insert(external) }
+            case .eventEdited(let before, let after) where before.calendarID != after.calendarID:
+                guard own.contains(occurrence(before.id).itemID) || before.externalID.map(own.contains) == true else { break }
+                own.insert(occurrence(after.id).itemID)
+                if let external = after.externalID { own.insert(external) }
+            default: break
             }
             if let restored = entry.restoredEventID { own.insert(restored) }
         }
@@ -539,7 +547,8 @@ public enum ClaudeRules {
             + "create, rename or merge categories, add a transaction to a manual account (add_transaction), split one into categories, "
             + "change a transaction's note, one-off and reimbursable flags or category (edit_transaction), "
             + "change the budget's amounts and categories' roles (set_budget_amount, set_budget_role), "
-            + "create events in the Compass calendar (deleting only its own), and move or edit events on any calendar Compass reads."
+            + "create events, repeating or not, in the Compass calendar or another writable one (deleting only its own, in the Compass calendar), "
+            + "and move or edit events on any calendar Compass reads, or move them to another writable calendar."
     }
 
     // MARK: Undo
@@ -599,12 +608,15 @@ public struct EventAccess: Hashable, Sendable {
     public var organizedBySomeoneElse: Bool
     /// Others are invited, so a change sends them an update.
     public var hasGuests: Bool
+    /// It has a repeat, so its dates share one event.
+    public var repeats: Bool
 
-    public init(calendarTitle: String, allowsChanges: Bool, organizedBySomeoneElse: Bool, hasGuests: Bool = false) {
+    public init(calendarTitle: String, allowsChanges: Bool, organizedBySomeoneElse: Bool, hasGuests: Bool = false, repeats: Bool = false) {
         self.calendarTitle = calendarTitle
         self.allowsChanges = allowsChanges
         self.organizedBySomeoneElse = organizedBySomeoneElse
         self.hasGuests = hasGuests
+        self.repeats = repeats
     }
 }
 
@@ -619,8 +631,16 @@ public struct ClaudeEvent: Hashable, Codable, Sendable {
     public var end: Date
     public var isAllDay: Bool
     public var notes: String?
+    /// The calendar it's in; nil in entries logged before Nov 15, 2026
+    /// (the Compass calendar, for an event Claude made).
+    public var calendarID: String?
+    /// How it repeats, when Claude made it repeating; nil for a single event.
+    public var repeating: ReminderRepeat?
 
-    public init(id: String, externalID: String?, title: String, start: Date, end: Date, isAllDay: Bool, notes: String? = nil) {
+    public init(
+        id: String, externalID: String?, title: String, start: Date, end: Date, isAllDay: Bool, notes: String? = nil,
+        calendarID: String? = nil, repeating: ReminderRepeat? = nil
+    ) {
         self.id = id
         self.externalID = externalID
         self.title = title
@@ -628,6 +648,8 @@ public struct ClaudeEvent: Hashable, Codable, Sendable {
         self.end = end
         self.isAllDay = isAllDay
         self.notes = notes
+        self.calendarID = calendarID
+        self.repeating = repeating
     }
 }
 

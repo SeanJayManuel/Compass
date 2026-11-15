@@ -106,7 +106,7 @@ extension ClaudeTools {
                 run: { _ in try await self.vision() }),
             tool(
                 "calendar",
-                "Calendar events between two days, from the calendars they show in Compass and always the Compass calendar (where create_event adds events). Every event has an id for move_event and edit_event; Claude's own say createdByClaude. Lists the calendars read.",
+                "Calendar events between two days, from the calendars they show in Compass and always the Compass calendar (where create_event adds events unless given another). Every event has an id for move_event and edit_event; Claude's own say createdByClaude. Lists the calendars read, each marked writable when create_event and edit_event can put events in it.",
                 ["start": text("First day, YYYY-MM-DD. Default today."), "end": text("Last day, YYYY-MM-DD, at most 92 days on. Default 6 days after start.")],
                 run: { args in try self.calendarEvents(args) }),
             tool(

@@ -27,8 +27,8 @@ final class ClaudeTools {
             retire, rewards, also on a This Quarter reminder with a target; never deleted), reminders (add, edit with repeats, move, tick, reopen, delete), habits and check-ins, the vision and \
             this year's bets, the Playbook, notes, pay settings and expected bonuses and vests, accounts' names and archiving and \
             manual accounts (create, balances), merchant rules and categories (create, rename, merge), transactions added to a \
-            manual account and split into categories, a transaction's note, one-off and reimbursable flags and category (what's owed back isn't counted as spending), the budget (set_budget_amount, set_budget_role), and events: created in a Compass calendar \
-            (deleting only its own), and moved or edited on any calendar Compass reads once \(owner) has said yes to that change. Synced balances and balance history, transactions' amounts, dates and merchants, and sync are \
+            manual account and split into categories, a transaction's note, one-off and reimbursable flags and category (what's owed back isn't counted as spending), the budget (set_budget_amount, set_budget_role), and events: created (optionally repeating) in the Compass calendar or any other the calendar tool marks writable \
+            (deleting only its own, in the Compass calendar), and moved, edited or moved to another writable calendar on any calendar Compass reads once \(owner) has said yes to that change. Synced balances and balance history, transactions' amounts, dates and merchants, and sync are \
             read-only, account numbers are never given or taken, and nothing moves money. Confirm each change with \(owner) in \
             the chat before making it; the tools don't ask again. Every change shows in Compass with undo; the \
             changes tool lists them, and undo_change takes one back. \

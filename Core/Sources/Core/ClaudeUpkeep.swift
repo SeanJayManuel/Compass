@@ -9,9 +9,11 @@ import Foundation
 extension ClaudeRules {
     // MARK: Events
 
-    /// A title or notes (empty clears them) for one of Claude's own events.
-    public static func editEvent(_ event: ClaudeEvent, title: String?, notes: String?) throws -> ClaudeEvent {
+    /// A title, notes (empty clears them) or calendar (`checkMove` says
+    /// whether it may go there) for an event Claude may change.
+    public static func editEvent(_ event: ClaudeEvent, title: String?, notes: String?, calendarID: String? = nil) throws -> ClaudeEvent {
         var edited = event
+        if let calendarID { edited.calendarID = calendarID }
         if let title {
             let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { throw ClaudeRefusal("An event needs a title.") }
@@ -21,7 +23,7 @@ extension ClaudeRules {
             let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
             edited.notes = notes.isEmpty ? nil : notes
         }
-        guard (edited.title, edited.notes) != (event.title, event.notes) else {
+        guard (edited.title, edited.notes, edited.calendarID) != (event.title, event.notes, event.calendarID) else {
             throw ClaudeRefusal("That's what \(event.title) already says; nothing to change.")
         }
         return edited

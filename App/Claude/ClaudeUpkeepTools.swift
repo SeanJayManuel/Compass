@@ -24,10 +24,11 @@ extension ClaudeTools {
         return [
             tool(
                 "edit_event",
-                "Change the title or notes of an event (move_event changes its time): one Claude created in the Compass calendar, or one on any other calendar they read (ask them first). Read-only calendars and invites someone else organizes are refused; one date of a repeating event changes alone.",
+                "Change the title or notes of an event, or move it to another calendar (move_event changes its time): one Claude created in the Compass calendar, or one on any other calendar they read (ask them first). Read-only calendars and invites someone else organizes are refused; one date of a repeating event changes alone. It moves to any calendar the calendar tool marks writable; into the Compass calendar only events Claude made, and a repeating event moves calendars in Calendar. A repeating event Claude made in the Compass calendar changes as a whole series.",
                 [
                     "event": text("Its id (from calendar or create_event)."), "title": text("The new title."),
-                    "notes": text("Its notes, replacing any; empty clears them.")
+                    "notes": text("Its notes, replacing any; empty clears them."),
+                    "calendar": text("A writable calendar's name (from calendar) to move it to.")
                 ],
                 required: ["event"], changes: true, run: { args in try self.editEvent(args) }),
             tool(
@@ -130,15 +131,42 @@ extension ClaudeTools {
         let (event, externalID, notes, calendarName) = try changeableEvent(try args.required("event"))
         let before = ClaudeEvent(
             id: event.id, externalID: externalID, title: event.title, start: event.start, end: event.end,
-            isAllDay: event.isAllDay, notes: notes.flatMap { $0.isEmpty ? nil : $0 })
-        let after = try ClaudeRules.editEvent(before, title: args.string("title"), notes: args.values["notes"] as? String)
-        try calendar.edit(event.id, title: after.title, notes: after.notes)
+            isAllDay: event.isAllDay, notes: notes.flatMap { $0.isEmpty ? nil : $0 }, calendarID: event.calendarID)
+        let target = try moveTarget(event, named: args.string("calendar"))
+        var after = try ClaudeRules.editEvent(
+            before, title: args.string("title"), notes: args.values["notes"] as? String, calendarID: target?.id)
+        let moving = after.calendarID != before.calendarID
+        // Made only once the move is allowed, when it goes into a Compass calendar not made yet.
+        if moving, after.calendarID == Self.compassToMake { after.calendarID = try calendar.compassCalendar() }
+        let itemID = try calendar.edit(event.id, title: after.title, notes: after.notes, calendarID: moving ? after.calendarID : nil)
+        // A move to another account can give it a new identifier.
+        if moving {
+            after.id = Self.dateOf(event.id) == nil ? itemID : ClaudeRules.occurrenceID(itemID, start: event.start)
+            if itemID != Self.itemID(event.id) { after.externalID = calendar.event(after.id)?.externalID ?? after.externalID }
+        }
         var parts: [String] = []
         if after.title != before.title { parts.append("now “\(after.title)”") }
         if after.notes != before.notes { parts.append(after.notes == nil ? "notes cleared" : "notes changed") }
+        if moving, let target { parts.append("moved to \(target.title)") }
         let summary = "Changed “\(before.title)” in \(calendarName ?? "the Compass calendar"): \(parts.joined(separator: "; "))"
         try log("edit_event", summary, .eventEdited(before: before, after: after))
-        return ["changed": summary, "event": event.id]
+        return ["changed": summary, "event": after.id]
+    }
+
+    /// Stands for a Compass calendar not made yet, until a move into it is allowed.
+    static let compassToMake = "compass-to-make"
+
+    /// The calendar edit_event moves an event to, checked: nil when it stays put.
+    private func moveTarget(_ event: CalendarEvent, named name: String?) throws -> EventCalendar? {
+        guard let name else { return nil }
+        let compassID = calendar.compassCalendarID ?? Self.compassToMake
+        let target =
+            try writableCalendar(name) ?? EventCalendar(id: compassID, title: ClaudeRules.calendarName, allowsChanges: true)
+        guard target.id != event.calendarID else { return target }
+        guard let access = calendar.access(event.id) else { throw Problem("No event with id \(event.id); the calendar tool lists them with ids.") }
+        try ClaudeRules.checkMove(
+            event, access: access, to: target, compassCalendarID: compassID, own: ClaudeRules.ownEvents(try store.claudeActivity()))
+        return target
     }
 
     // MARK: - Reminders
@@ -449,7 +477,10 @@ extension ClaudeTools {
         case .eventEdited(let before, let after):
             guard let current = calendar.event(after.id) ?? after.externalID.flatMap(calendar.event) else { throw Problem("That event is gone.") }
             guard current.event.title == after.title, current.notes.flatMap({ $0.isEmpty ? nil : $0 }) == after.notes else { throw changedSince }
-            try calendar.edit(current.event.id, title: before.title, notes: before.notes)
+            // Moved to another calendar (Nov 15, 2026): back, while it's still where Claude put it.
+            let moved = after.calendarID != before.calendarID ? before.calendarID : nil
+            if moved != nil, current.event.calendarID != after.calendarID { throw changedSince }
+            try calendar.edit(current.event.id, title: before.title, notes: before.notes, calendarID: moved)
         case .reminderMoved(let id, _, let from, let to):
             guard let current = reminders.current(id) else { throw Problem("That reminder isn't in Reminders any more.") }
             guard current.listID == to else { throw changedSince }

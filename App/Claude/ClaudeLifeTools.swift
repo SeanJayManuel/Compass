@@ -134,7 +134,10 @@ extension ClaudeTools {
         let read = calendar.calendars.filter { !hidden.contains($0.id) || $0.id == compassID }
         return [
             "start": iso(first), "end": iso(last),
-            "calendars": read.map { ["name": $0.title, "compass": $0.id == compassID] as [String: Any] },
+            // Writable: create_event and edit_event's calendar can name it.
+            "calendars": read.map {
+                ["name": $0.title, "compass": $0.id == compassID, "writable": calendar.writableIDs.contains($0.id)] as [String: Any]
+            },
             "compassCalendar": compassID == nil ? "Not made yet: create_event makes it, in the account new events go to." : ClaudeRules.calendarName,
             "events": events.map { event -> [String: Any] in
                 var row: [String: Any] = ["title": event.title, "calendar": names[event.calendarID] ?? ""]

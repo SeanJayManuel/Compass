@@ -3,7 +3,7 @@ import Foundation
 
 /// The tools that let Claude change things (seam 31): goals' definitions,
 /// reminders, habits and check-ins, the vision, the Playbook
-/// (`ClaudePlaybookTools`) and events in the Compass calendar. The rules are `ClaudeRules`, in Core. Every change is logged
+/// (`ClaudePlaybookTools`) and events, in the Compass calendar or another writable one. The rules are `ClaudeRules`, in Core. Every change is logged
 /// (Settings > Security > Changes by Claude), and undo takes it back while
 /// it still holds.
 extension ClaudeTools {
@@ -26,6 +26,9 @@ extension ClaudeTools {
                 "until": text("YYYY-MM-DD, the last day it repeats (optional).")
             ]
         ]
+        var eventRepeating = repeating
+        eventRepeating["description"] =
+            "How it repeats, as add_reminder's repeat: a frequency as text (\"weekly\", \"every 10 days\") or an object. On a weekly one, the weekdays include the start's day. Default no repeat."
         return [
             tool(
                 "create_goal",
@@ -128,23 +131,27 @@ extension ClaudeTools {
                 ],
                 required: ["category", "role"], changes: true, run: { args in try self.setBudgetRole(args) }),
             tool(
-                "create_event", "Add an event to the Compass calendar in Apple Calendar (made on first use). Claude can't add events to their other calendars.",
+                "create_event",
+                "Add an event to Apple Calendar: to the Compass calendar (made on first use) by default, or to any other calendar the calendar tool marks writable (ask them which first). Read-only calendars and ones they hide from Compass are refused. It can repeat; a repeating event Claude made in the Compass calendar is moved, edited and deleted as a whole series.",
                 [
                     "title": text("The event."), "start": text(when),
                     "end": text(when + " For all-day, the last day. Default an hour after start, or the same day."),
-                    "all_day": ["type": "boolean", "description": "Default false."], "notes": text("Optional.")
+                    "all_day": ["type": "boolean", "description": "Default false."], "notes": text("Optional."),
+                    "calendar": text("A writable calendar's name (from calendar). Default the Compass calendar."),
+                    "repeat": eventRepeating
                 ],
                 required: ["title", "start"], changes: true, destructive: false, run: { args in try self.createEvent(args) }),
             tool(
                 "move_event",
-                "Move an event: one Claude created in the Compass calendar, or one on any other calendar they read (ask them first, naming the event and the new time). Read-only calendars and invites someone else organizes are refused. One date of a repeating event moves by its id from the calendar tool; the rest of the series stays.",
+                "Move an event: one Claude created in the Compass calendar, or one on any other calendar they read (ask them first, naming the event and the new time). Read-only calendars and invites someone else organizes are refused. One date of a repeating event moves by its id from the calendar tool; the rest of the series stays. A repeating event Claude made in the Compass calendar changes as a whole series.",
                 [
                     "event": text("Its id (from calendar or create_event)."), "start": text(when),
                     "end": text(when + " Default keeps its length.")
                 ],
                 required: ["event", "start"], changes: true, run: { args in try self.moveEvent(args) }),
             tool(
-                "delete_event", "Delete an event Claude created in the Compass calendar. Other events are refused.",
+                "delete_event",
+                "Delete an event Claude created in the Compass calendar. Other events are refused. A repeating one is deleted as a whole series.",
                 ["event": text("Its id (from calendar or create_event).")], required: ["event"], changes: true, run: { args in try self.deleteEvent(args) }),
             tool(
                 "changes", "The changes Claude has made through Compass, newest first, with whether each was undone.",
@@ -371,8 +378,13 @@ extension ClaudeTools {
         let allDay = try args.bool("all_day") ?? false
         let (start, end) = try times(args, allDay: allDay, length: allDay ? 86_400 : 3600)
         try ClaudeRules.checkTimes(start: start, end: end)
-        let event = try calendar.create(title: title, start: start, end: end, isAllDay: allDay, notes: args.string("notes"))
-        let summary = "Added “\(title)” to the Compass calendar, \(Self.when(start, end, allDay: allDay))"
+        let target = try writableCalendar(args.string("calendar"))
+        let rule = try ClaudeRules.eventRepeat(try args.repeating("repeat"), startingOn: Day(start, in: .current))
+        let event = try calendar.create(
+            title: title, start: start, end: end, isAllDay: allDay, notes: args.string("notes"), calendarID: target?.id, repeating: rule)
+        let summary =
+            "Added “\(title)” to \(target.map { "the \($0.title) calendar" } ?? "the Compass calendar"), \(Self.when(start, end, allDay: allDay))"
+            + (rule.map { ", repeating \($0.text)" } ?? "")
         try log("create_event", summary, .eventCreated(event))
         return ["added": summary, "event": event.id]
     }
@@ -396,6 +408,11 @@ extension ClaudeTools {
     private func deleteEvent(_ args: Arguments) throws -> [String: Any] {
         try calendarReady()
         let (event, externalID, notes) = try ownEvent(try args.required("event"))
+        let rule = calendar.repeatRule(event.id)
+        // Undo couldn't make a repeat Compass can't describe again.
+        if rule == nil, calendar.access(event.id)?.repeats == true {
+            throw Problem("\(event.title) repeats in a way Compass can't put back; they can delete it in Calendar.")
+        }
         try calendar.delete(event.id)
         let summary = "Deleted “\(event.title)” from the Compass calendar"
         try log(
@@ -403,7 +420,7 @@ extension ClaudeTools {
             .eventDeleted(
                 ClaudeEvent(
                     id: event.id, externalID: externalID, title: event.title,
-                    start: event.start, end: event.end, isAllDay: event.isAllDay, notes: notes)))
+                    start: event.start, end: event.end, isAllDay: event.isAllDay, notes: notes, repeating: rule)))
         return ["deleted": summary]
     }
 
@@ -428,6 +445,14 @@ extension ClaudeTools {
     static func dateOf(_ id: String) -> String? {
         let occurrence = ClaudeRules.occurrence(id)
         return occurrence.start == nil ? nil : occurrence.itemID
+    }
+
+    /// A calendar Claude may write to, by name (nil for the Compass calendar),
+    /// with the writable names in any refusal.
+    func writableCalendar(_ name: String?) throws -> EventCalendar? {
+        let hidden = CalendarLists.hidden(UserDefaults.standard.string(forKey: CalendarLists.hiddenKey) ?? "")
+        return try ClaudeRules.writableCalendar(
+            named: name, in: calendar.eventCalendars, hidden: hidden, compassCalendarID: calendar.compassCalendarID)
     }
 
     /// An event Claude may touch: one it made, in the Compass calendar.
@@ -684,7 +709,7 @@ extension ClaudeTools {
         case .eventDeleted(let event):
             entry.restoredEventID = try calendar.create(
                 title: event.title, start: event.start, end: event.end,
-                isAllDay: event.isAllDay, notes: event.notes
+                isAllDay: event.isAllDay, notes: event.notes, repeating: event.repeating
             ).id
         case .playbookAdded, .playbookEdited, .sizesEdited:
             try undoPlaybook(entry.change)

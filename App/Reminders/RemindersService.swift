@@ -331,8 +331,9 @@ final class RemindersService {
     nonisolated private static func ekWeekday(_ day: Int) -> EKWeekday { EKWeekday(rawValue: (day + 1) % 7 + 1)! }
 
     /// A rule Compass can describe; nil for one only Reminders can (the
-    /// second Sunday, a count of times, several months).
-    nonisolated private static func repeatRule(_ rule: EKRecurrenceRule, due: ReminderDue?) -> ReminderRepeat? {
+    /// second Sunday, a count of times, several months). Calendar's events
+    /// read theirs the same way.
+    nonisolated static func repeatRule(_ rule: EKRecurrenceRule, due: ReminderDue?) -> ReminderRepeat? {
         let frequency: ReminderRepeat.Frequency
         switch rule.frequency {
         case .daily: frequency = .daily
@@ -354,7 +355,8 @@ final class RemindersService {
             until: rule.recurrenceEnd?.endDate.map { Day($0, in: .current) })
     }
 
-    nonisolated private static func rule(_ rule: ReminderRepeat) -> EKRecurrenceRule {
+    /// The rule as EventKit keeps it, for reminders and Calendar's events alike.
+    nonisolated static func rule(_ rule: ReminderRepeat) -> EKRecurrenceRule {
         let frequency: EKRecurrenceFrequency =
             switch rule.frequency {
             case .daily: .daily

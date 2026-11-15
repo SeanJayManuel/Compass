@@ -15,6 +15,8 @@ final class CalendarService {
     /// left out where they're shown.
     private(set) var events: [CalendarEvent] = []
     private(set) var calendars: [ReminderList] = []
+    /// The calendars that take changes (`allowsContentModifications`).
+    private(set) var writableIDs: Set<String> = []
     /// Each calendar's colour, as they set it in Calendar.
     private(set) var colors: [String: NSColor] = [:]
 
@@ -23,12 +25,15 @@ final class CalendarService {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// The sandbox's notes on events Claude added.
     @ObservationIgnored private var sampleNotes: [String: String] = [:]
+    /// The sandbox's repeats on events Claude added.
+    @ObservationIgnored private var sampleRepeats: [String: ReminderRepeat] = [:]
 
     init(demo: Bool) {
         if demo {
             store = nil
             access = .granted
             (calendars, events) = Self.sample(today: Day(.now, in: .current))
+            writableIDs = Set(calendars.map(\.id))
             colors = ["home": .systemBlue, "work": .systemOrange, "compass": .systemPurple]
             return
         }
@@ -65,7 +70,7 @@ final class CalendarService {
         if now != access {
             access = now
             store.reset()
-            if now != .granted { events = []; calendars = [] }
+            if now != .granted { events = []; calendars = []; writableIDs = [] }
         }
         refresh()
     }
@@ -74,6 +79,7 @@ final class CalendarService {
         guard let store, access == .granted else { return }
         let found = store.calendars(for: .event)
         calendars = found.map { ReminderList(id: $0.calendarIdentifier, title: $0.title) }
+        writableIDs = Set(found.filter(\.allowsContentModifications).map(\.calendarIdentifier))
         colors = Dictionary(found.map { ($0.calendarIdentifier, $0.color ?? .systemGray) }, uniquingKeysWith: { first, _ in first })
         let today = Day(.now, in: .current)
         let start = Week(today).start.startDate(in: .current)
@@ -99,6 +105,11 @@ final class CalendarService {
 
     // MARK: Changes Claude makes (seam 31)
 
+    /// Every calendar, with whether it takes changes, for choosing where an event goes.
+    var eventCalendars: [EventCalendar] {
+        calendars.map { EventCalendar(id: $0.id, title: $0.title, allowsChanges: writableIDs.contains($0.id)) }
+    }
+
     /// Where Compass remembers the calendar it made, so one of theirs that
     /// happens to be called Compass is never taken over.
     static let compassCalendarKey = "calendar.compassCalendarID"
@@ -117,6 +128,7 @@ final class CalendarService {
         guard let store else {
             let id = "compass"
             calendars.append(ReminderList(id: id, title: ClaudeRules.calendarName))
+            writableIDs.insert(id)
             UserDefaults.standard.set(id, forKey: Self.compassCalendarKey)
             return id
         }
@@ -168,35 +180,56 @@ final class CalendarService {
         guard let store else {
             guard let event = event(id)?.event else { return nil }
             let title = calendars.first { $0.id == event.calendarID }?.title ?? ""
-            return EventAccess(calendarTitle: title, allowsChanges: true, organizedBySomeoneElse: false)
+            return EventAccess(
+                calendarTitle: title, allowsChanges: true, organizedBySomeoneElse: false,
+                repeats: sampleRepeats[ClaudeRules.occurrence(id).itemID] != nil)
         }
         guard let item = item(id, store) else { return nil }
         let invited = item.organizer.map { !$0.isCurrentUser } ?? false
         return EventAccess(
             calendarTitle: item.calendar.title, allowsChanges: item.calendar.allowsContentModifications,
-            organizedBySomeoneElse: invited, hasGuests: item.hasAttendees)
+            organizedBySomeoneElse: invited, hasGuests: item.hasAttendees, repeats: item.hasRecurrenceRules)
     }
 
-    /// Adds an event to the Compass calendar.
-    func create(title: String, start: Date, end: Date, isAllDay: Bool, notes: String?) throws -> ClaudeEvent {
-        let calendarID = try compassCalendar()
+    /// How an event repeats, when Compass can describe it, so undoing a
+    /// delete makes the series again.
+    func repeatRule(_ id: String) -> ReminderRepeat? {
+        guard let store else { return sampleRepeats[ClaudeRules.occurrence(id).itemID] }
+        guard let item = item(id, store), let rule = item.recurrenceRules?.first else { return nil }
+        return RemindersService.repeatRule(rule, due: ReminderDue(day: Day(item.startDate, in: .current)))
+    }
+
+    /// Adds an event to a calendar that takes changes (nil: the Compass
+    /// calendar), repeating when asked.
+    func create(
+        title: String, start: Date, end: Date, isAllDay: Bool, notes: String?, calendarID: String? = nil, repeating: ReminderRepeat? = nil
+    ) throws -> ClaudeEvent {
+        let calendarID = try calendarID ?? compassCalendar()
         guard let store else {
             let id = "claude-\(UUID().uuidString)"
             events.append(CalendarEvent(id: id, title: title, calendarID: calendarID, start: start, end: end, isAllDay: isAllDay))
             sampleNotes[id] = notes
-            return ClaudeEvent(id: id, externalID: nil, title: title, start: start, end: end, isAllDay: isAllDay, notes: notes)
+            sampleRepeats[id] = repeating
+            return ClaudeEvent(
+                id: id, externalID: nil, title: title, start: start, end: end, isAllDay: isAllDay, notes: notes,
+                calendarID: calendarID, repeating: repeating)
+        }
+        guard let calendar = store.calendar(withIdentifier: calendarID), calendar.allowsContentModifications else {
+            throw ClaudeRefusal("That calendar isn't in Calendar any more, or it's read-only.")
         }
         let item = EKEvent(eventStore: store)
-        item.calendar = store.calendar(withIdentifier: calendarID)
+        item.calendar = calendar
         item.title = title
         item.startDate = start
         item.endDate = end
         item.isAllDay = isAllDay
         item.notes = notes
+        item.recurrenceRules = repeating.map { [RemindersService.rule($0)] }
         try save(item, store)
         return ClaudeEvent(
             id: item.calendarItemIdentifier, externalID: item.calendarItemExternalIdentifier,
-            title: title, start: item.startDate, end: item.endDate, isAllDay: isAllDay, notes: notes)
+            title: title, start: item.startDate, end: item.endDate, isAllDay: isAllDay, notes: notes,
+            calendarID: calendarID, repeating: repeating)
     }
 
     func move(_ id: String, start: Date, end: Date) throws {
@@ -208,20 +241,33 @@ final class CalendarService {
         guard let item = item(id, store) else { throw Self.gone }
         item.startDate = start
         item.endDate = end
-        try save(item, store)
+        try save(item, store, span: span(id, item))
     }
 
-    func edit(_ id: String, title: String, notes: String?) throws {
+    /// Its title and notes and, given one, the calendar it's in. Returns
+    /// its identifier afterwards, which a move to another account can change.
+    @discardableResult
+    func edit(_ id: String, title: String, notes: String?, calendarID: String? = nil) throws -> String {
         guard let store else {
             guard let index = sampleIndex(id) else { throw Self.gone }
             events[index].title = title
             sampleNotes[events[index].id] = notes
-            return
+            if let calendarID { events[index].calendarID = calendarID }
+            return events[index].id
         }
         guard let item = item(id, store) else { throw Self.gone }
+        // Decided where it is now, before any move.
+        let span = span(id, item)
         item.title = title
         item.notes = notes
-        try save(item, store)
+        if let calendarID, calendarID != item.calendar.calendarIdentifier {
+            guard let calendar = store.calendar(withIdentifier: calendarID), calendar.allowsContentModifications else {
+                throw ClaudeRefusal("That calendar isn't in Calendar any more, or it's read-only.")
+            }
+            item.calendar = calendar
+        }
+        try save(item, store, span: span)
+        return item.calendarItemIdentifier
     }
 
     func delete(_ id: String) throws {
@@ -232,7 +278,7 @@ final class CalendarService {
         }
         guard let item = item(id, store) else { throw Self.gone }
         do {
-            try store.remove(item, span: .thisEvent, commit: true)
+            try store.remove(item, span: span(id, item, anyCalendar: true), commit: true)
         } catch {
             throw ClaudeRefusal("Calendar didn't delete “\(item.title ?? "it")”: \(error.localizedDescription)")
         }
@@ -258,9 +304,17 @@ final class CalendarService {
         }
     }
 
-    private func save(_ item: EKEvent, _ store: EKEventStore) throws {
+    /// One date, except a repeating event named whole (no date in its id):
+    /// Claude's own in the Compass calendar, which it changes as a series,
+    /// and on any calendar when it's deleted (undoing a repeating create).
+    private func span(_ id: String, _ item: EKEvent, anyCalendar: Bool = false) -> EKSpan {
+        guard item.hasRecurrenceRules, ClaudeRules.occurrence(id).start == nil else { return .thisEvent }
+        return anyCalendar || item.calendar.calendarIdentifier == compassCalendarID ? .futureEvents : .thisEvent
+    }
+
+    private func save(_ item: EKEvent, _ store: EKEventStore, span: EKSpan = .thisEvent) throws {
         do {
-            try store.save(item, span: .thisEvent, commit: true)
+            try store.save(item, span: span, commit: true)
         } catch {
             throw ClaudeRefusal("Calendar didn't save “\(item.title ?? "it")”: \(error.localizedDescription)")
         }
