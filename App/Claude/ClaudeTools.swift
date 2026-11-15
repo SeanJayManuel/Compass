@@ -28,7 +28,7 @@ final class ClaudeTools {
             this year's bets, the Playbook, notes, pay settings and expected bonuses and vests, accounts' names and archiving and \
             manual accounts (create, balances), merchant rules and categories (create, rename, merge), transactions added to a \
             manual account and split into categories, a transaction's note, one-off and reimbursable flags and category (what's owed back isn't counted as spending), the budget (set_budget_amount, set_budget_role), and events: created (optionally repeating) in the Compass calendar or any other the calendar tool marks writable \
-            (deleting only its own, in the Compass calendar), and moved, edited or moved to another writable calendar on any calendar Compass reads once \(owner) has said yes to that change. Synced balances and balance history, transactions' amounts, dates and merchants, and sync are \
+            (deleting only the ones it made, on whichever calendar), and moved, edited or moved to another writable calendar on any calendar Compass reads once \(owner) has said yes to that change. Synced balances and balance history, transactions' amounts, dates and merchants, and sync are \
             read-only, account numbers are never given or taken, and nothing moves money. Confirm each change with \(owner) in \
             the chat before making it; the tools don't ask again. Every change shows in Compass with undo; the \
             changes tool lists them, and undo_change takes one back. \
@@ -336,11 +336,5 @@ struct Arguments {
         throw Problem("\(key) must be a date like 2026-03-14 or a time like 2026-03-14T09:00:00-07:00.")
     }
 
-    static func day(_ text: String) -> Day? {
-        let parts = text.split(separator: "-").compactMap { Int($0) }
-        guard text.count == 10, parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
-        let day = Day(year: parts[0], month: parts[1], day: parts[2])
-        // Rejects Feb 30 and the like, which the calendar rolls over.
-        return day.dayOfMonth == parts[2] ? day : nil
-    }
+    static func day(_ text: String) -> Day? { Day(iso: text) }
 }

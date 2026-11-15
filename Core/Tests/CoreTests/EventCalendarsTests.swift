@@ -124,6 +124,46 @@ import Testing
         #expect((try? ClaudeRules.writableCalendar(named: "Compass", in: renamed, hidden: [], compassCalendarID: "compass"))??.id == "compass")
     }
 
+    // MARK: Deleting
+
+    @Test func claudeDeletesTheEventsItMadeOnAnyCalendar() {
+        let home = EventAccess(calendarTitle: "Home", allowsChanges: true, organizedBySomeoneElse: false)
+        // Its own on Home, named by one date or as the event: deleted.
+        let run = CalendarEvent(id: "run@1793448000", title: "Run", calendarID: "home", start: .distantPast, end: .distantFuture)
+        #expect(refusal { try ClaudeRules.checkDelete(run, access: home, hidden: [], compassCalendarID: "compass", own: ["run"]) } == nil)
+        // Theirs on Home: refused.
+        #expect(
+            refusal { try ClaudeRules.checkDelete(run, access: home, hidden: [], compassCalendarID: "compass", own: ["other"]) }?
+                .contains("didn't create") == true)
+        // In the Compass calendar, as before: only its own.
+        let focus = CalendarEvent(id: "focus", title: "Focus", calendarID: "compass", start: .distantPast, end: .distantFuture)
+        #expect(refusal { try ClaudeRules.checkDelete(focus, access: home, hidden: [], compassCalendarID: "compass", own: ["focus"]) } == nil)
+        #expect(refusal { try ClaudeRules.checkDelete(focus, access: home, hidden: [], compassCalendarID: "compass", own: []) } != nil)
+        // Its own, once the calendar went read-only, hidden, or someone added guests: refused.
+        let readOnly = EventAccess(calendarTitle: "Home", allowsChanges: false, organizedBySomeoneElse: false)
+        #expect(
+            refusal { try ClaudeRules.checkDelete(run, access: readOnly, hidden: [], compassCalendarID: "compass", own: ["run"]) }?
+                .contains("read-only") == true)
+        #expect(
+            refusal { try ClaudeRules.checkDelete(run, access: home, hidden: ["home"], compassCalendarID: "compass", own: ["run"]) }?
+                .contains("hide") == true)
+        let guests = EventAccess(calendarTitle: "Home", allowsChanges: true, organizedBySomeoneElse: false, hasGuests: true)
+        #expect(
+            refusal { try ClaudeRules.checkDelete(run, access: guests, hidden: [], compassCalendarID: "compass", own: ["run"]) }?
+                .contains("guests") == true)
+    }
+
+    @Test func theLogKnowsEventsClaudeMadeOnOtherCalendars() {
+        let run = ClaudeEvent(
+            id: "run", externalID: "ext-run", title: "Run", start: .now, end: .now, isAllDay: false, calendarID: "home",
+            repeating: ReminderRepeat(frequency: .weekly))
+        let log = [ClaudeActivity(tool: "create_event", summary: "Added Run", change: .eventCreated(run))]
+        #expect(
+            ClaudeRules.isOwn(CalendarEvent(id: "run@1793448000", title: "Run", calendarID: "home", start: .now, end: .now), in: ClaudeRules.ownEvents(log)))
+        #expect(
+            !ClaudeRules.isOwn(CalendarEvent(id: "gym@1793448000", title: "Gym", calendarID: "home", start: .now, end: .now), in: ClaudeRules.ownEvents(log)))
+    }
+
     @Test func eventsLoggedBeforeCalendarsAndRepeatsReadBack() throws {
         let old = #"{"id":"e1","title":"Focus","start":0,"end":3600,"isAllDay":false}"#
         let event = try JSONDecoder().decode(ClaudeEvent.self, from: Data(old.utf8))

@@ -47,6 +47,27 @@ import Testing
         #expect(ReminderRepeat(frequency: .monthly, every: 2, until: day(12, 31)).text == "every 2 months until 2026-12-31")
     }
 
+    // Nov 15, 2026: as a tool's argument arrives, text, an object, or an object sent as JSON text.
+    @Test func aRepeatArrivesAsTextAnObjectOrAnObjectInJSONText() throws {
+        let weekdays = Repeating.rule(ReminderRepeat(frequency: .weekly, weekdays: [0, 1]))
+        #expect(try ClaudeRules.repeating("every 10 days") == .rule(ReminderRepeat(frequency: .daily, every: 10)))
+        #expect(try ClaudeRules.repeating(["frequency": "weekly", "weekdays": ["mon", "tue"]]) == weekdays)
+        #expect(try ClaudeRules.repeating(#"{"frequency":"weekly","weekdays":["mon","tue"]}"#) == weekdays)
+        #expect(
+            try ClaudeRules.repeating(#" {"frequency":"daily","every":"3","until":"2026-12-31"} "#)
+                == .rule(ReminderRepeat(frequency: .daily, every: 3, until: day(12, 31))))
+        #expect(try ClaudeRules.repeating(["frequency": "weekly", "weekdays": "sun"]) == .rule(ReminderRepeat(frequency: .weekly, weekdays: [6])))
+    }
+
+    @Test func aRepeatObjectThatDoesntReadIsRefusedSayingWhy() {
+        #expect(refusal { _ = try ClaudeRules.repeating(#"{"frequency":"weekly""#) }?.contains("JSON") == true)
+        #expect(refusal { _ = try ClaudeRules.repeating(#"{"every":2}"#) }?.contains("frequency is required") == true)
+        #expect(refusal { _ = try ClaudeRules.repeating(["frequency": "daily", "every": true]) }?.contains("whole number") == true)
+        #expect(refusal { _ = try ClaudeRules.repeating(["frequency": "daily", "until": "2026-02-30"]) }?.contains("date like") == true)
+        #expect(refusal { _ = try ClaudeRules.repeating(["frequency": "weekly", "weekdays": [1]]) }?.contains("list of names") == true)
+        #expect(refusal { _ = try ClaudeRules.repeating(7) } != nil)
+    }
+
     // MARK: Setting it on a reminder
 
     let pay = Reminder(id: "r", title: "Pay the card", listID: "admin", due: ReminderDue(day: Day(year: 2026, month: 11, day: 5)))

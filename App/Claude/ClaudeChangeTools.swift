@@ -151,7 +151,7 @@ extension ClaudeTools {
                 required: ["event", "start"], changes: true, run: { args in try self.moveEvent(args) }),
             tool(
                 "delete_event",
-                "Delete an event Claude created in the Compass calendar. Other events are refused. A repeating one is deleted as a whole series.",
+                "Delete an event Claude created, on whichever calendar it's in (the calendar tool says createdByClaude). Other events are refused, as are Claude's own on a calendar now read-only or hidden, or with guests. A repeating one is deleted as a whole series, even named by one date's id.",
                 ["event": text("Its id (from calendar or create_event).")], required: ["event"], changes: true, run: { args in try self.deleteEvent(args) }),
             tool(
                 "changes", "The changes Claude has made through Compass, newest first, with whether each was undone.",
@@ -407,21 +407,34 @@ extension ClaudeTools {
 
     private func deleteEvent(_ args: Arguments) throws -> [String: Any] {
         try calendarReady()
-        let (event, externalID, notes) = try ownEvent(try args.required("event"))
+        let (event, externalID, notes, calendarName) = try deletableEvent(try args.required("event"))
         let rule = calendar.repeatRule(event.id)
         // Undo couldn't make a repeat Compass can't describe again.
         if rule == nil, calendar.access(event.id)?.repeats == true {
             throw Problem("\(event.title) repeats in a way Compass can't put back; they can delete it in Calendar.")
         }
         try calendar.delete(event.id)
-        let summary = "Deleted “\(event.title)” from the Compass calendar"
+        let summary = "Deleted “\(event.title)” from \(calendarName.map { "the \($0) calendar" } ?? "the Compass calendar")"
         try log(
             "delete_event", summary,
             .eventDeleted(
                 ClaudeEvent(
                     id: event.id, externalID: externalID, title: event.title,
-                    start: event.start, end: event.end, isAllDay: event.isAllDay, notes: notes, repeating: rule)))
+                    start: event.start, end: event.end, isAllDay: event.isAllDay, notes: notes,
+                    calendarID: event.calendarID, repeating: rule)))
         return ["deleted": summary]
+    }
+
+    /// An event Claude may delete: one it made, on any calendar (Nov 15,
+    /// 2026), named as the event or by a date (the whole series goes), with
+    /// its calendar's name when that isn't the Compass calendar.
+    func deletableEvent(_ id: String) throws -> (CalendarEvent, String?, String?, String?) {
+        let (event, externalID, notes, checked, own) = try loggedEvent(id)
+        guard let access = calendar.access(Self.itemID(id)) else { throw Problem("No event with id \(id); the calendar tool lists events with ids.") }
+        let hidden = CalendarLists.hidden(UserDefaults.standard.string(forKey: CalendarLists.hiddenKey) ?? "")
+        let compassID = calendar.compassCalendarID
+        try ClaudeRules.checkDelete(checked, access: access, hidden: hidden, compassCalendarID: compassID, own: own)
+        return (event, externalID, notes, event.calendarID == compassID ? nil : access.calendarTitle)
     }
 
     /// An event Claude may move or edit: its own in the Compass calendar, or
@@ -457,6 +470,14 @@ extension ClaudeTools {
 
     /// An event Claude may touch: one it made, in the Compass calendar.
     func ownEvent(_ id: String) throws -> (CalendarEvent, String?, String?) {
+        let (event, externalID, notes, checked, own) = try loggedEvent(id)
+        try ClaudeRules.checkOwn(checked, compassCalendarID: calendar.compassCalendarID, own: own)
+        return (event, externalID, notes)
+    }
+
+    /// The whole event an id names, the same with the identifier the log
+    /// knows it by, and the events Claude made.
+    private func loggedEvent(_ id: String) throws -> (CalendarEvent, String?, String?, CalendarEvent, Set<String>) {
         guard let (event, externalID, notes) = calendar.event(Self.itemID(id)) else {
             throw Problem("No event with id \(id); the calendar tool lists events with ids.")
         }
@@ -464,8 +485,7 @@ extension ClaudeTools {
         var checked = event
         // An iCloud sync can change the identifier; the external one stays.
         if !own.contains(event.id), let externalID, own.contains(externalID) { checked.id = externalID }
-        try ClaudeRules.checkOwn(checked, compassCalendarID: calendar.compassCalendarID, own: own)
-        return (event, externalID, notes)
+        return (event, externalID, notes, checked, own)
     }
 
     /// Start and end from the arguments. All-day events take days, and end on the last one.
@@ -707,9 +727,12 @@ extension ClaudeTools {
             guard (current.event.start, current.event.end) == (after.start, after.end) else { throw changedSince }
             try calendar.move(current.event.id, start: before.start, end: before.end)
         case .eventDeleted(let event):
+            // Back on its calendar while Claude can still write there, else in the Compass calendar.
+            let hidden = CalendarLists.hidden(UserDefaults.standard.string(forKey: CalendarLists.hiddenKey) ?? "")
+            let home = event.calendarID.flatMap { calendar.writableIDs.contains($0) && !hidden.contains($0) ? $0 : nil }
             entry.restoredEventID = try calendar.create(
                 title: event.title, start: event.start, end: event.end,
-                isAllDay: event.isAllDay, notes: event.notes, repeating: event.repeating
+                isAllDay: event.isAllDay, notes: event.notes, calendarID: home, repeating: event.repeating
             ).id
         case .playbookAdded, .playbookEdited, .sizesEdited:
             try undoPlaybook(entry.change)
@@ -806,16 +829,11 @@ extension Arguments {
         string(key)?.lowercased() == "none"
     }
 
-    /// A reminder's repeat: text ("weekly", "every 10 days", "none") or an
-    /// object with a frequency, every, weekdays and until; nil when not given.
+    /// A repeat: text ("weekly", "every 10 days", "none"), an object with a
+    /// frequency, every, weekdays and until, or that object as JSON text
+    /// (`ClaudeRules.repeating`); nil when not given.
     func repeating(_ key: String) throws -> Repeating? {
-        guard let value = values[key] else { return nil }
-        if let text = value as? String { return try ClaudeRules.reminderRepeat(text, every: nil, weekdays: [], until: nil) }
-        guard let object = value as? [String: Any] else { throw Problem("\(key) must be text like \"weekly\" or an object with a frequency.") }
-        let rule = Arguments(object)
-        return try ClaudeRules.reminderRepeat(
-            try rule.required("frequency"), every: try rule.int("every"),
-            weekdays: try rule.strings("weekdays") ?? [], until: try rule.day("until"))
+        try values[key].map(ClaudeRules.repeating)
     }
 
     /// A reminder's due date: a day, or a time on one.

@@ -81,10 +81,30 @@ extension ClaudeRules {
             throw ClaudeRefusal("\(event.title) repeats, and a repeating event moves to another calendar whole; they can move it in Calendar.")
         }
         if target.id == compassCalendarID, event.calendarID != compassCalendarID {
-            let itemID = occurrence(event.id).itemID
-            guard own.contains(itemID) || own.contains(event.id) else {
+            guard isOwn(event, in: own) else {
                 throw ClaudeRefusal("The Compass calendar holds only events Claude made, so \(event.title) can't move into it.")
             }
         }
+    }
+}
+
+extension ClaudeRules {
+    /// Whether Claude made the event, named as the event or one of its dates.
+    public static func isOwn(_ event: CalendarEvent, in own: Set<String>) -> Bool {
+        own.contains(event.id) || own.contains(occurrence(event.id).itemID)
+    }
+
+    /// Claude deletes only events it made (Nov 15, 2026: on any calendar it
+    /// wrote to, not just the Compass calendar). Outside the Compass calendar
+    /// the calendar must still be one Claude changes: shown, writable, and the
+    /// event without guests or another organizer.
+    public static func checkDelete(
+        _ event: CalendarEvent, access: EventAccess, hidden: Set<String>, compassCalendarID: String?, own: Set<String>
+    ) throws {
+        guard isOwn(event, in: own) else {
+            throw ClaudeRefusal("Claude didn't create \(event.title), so it can't delete it; they can delete it in Calendar.")
+        }
+        guard event.calendarID != compassCalendarID else { return }
+        try checkChange(event, access: access, hidden: hidden, compassCalendarID: compassCalendarID, own: own)
     }
 }

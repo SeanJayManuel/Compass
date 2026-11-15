@@ -15,6 +15,16 @@ public struct Day: Hashable, Comparable, Codable, Sendable {
         ordinal = Int((date.timeIntervalSinceReferenceDate / 86_400).rounded(.down))
     }
 
+    /// A day written YYYY-MM-DD; nil for anything else, Feb 30 included.
+    public init?(iso text: String) {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard text.count == 10, parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        let day = Day(year: parts[0], month: parts[1], day: parts[2])
+        // The calendar rolls Feb 30 over to March.
+        guard day.dayOfMonth == parts[2] else { return nil }
+        self = day
+    }
+
     /// The day `date` falls on in `timeZone`.
     public init(_ date: Date, in timeZone: TimeZone) {
         var calendar = Calendar(identifier: .gregorian)

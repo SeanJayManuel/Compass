@@ -94,6 +94,53 @@ extension ClaudeRules {
         return .rule(ReminderRepeat(frequency: kind, every: interval, weekdays: days, until: until))
     }
 
+    /// A repeat as a tool's argument arrives: text ("weekly", "every 10
+    /// days", "none"), an object with a frequency, every, weekdays and until,
+    /// or that object sent as JSON text.
+    public static func repeating(_ value: Any) throws -> Repeating {
+        if let text = value as? String {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.hasPrefix("{") else { return try reminderRepeat(trimmed, every: nil, weekdays: [], until: nil) }
+            guard let object = (try? JSONSerialization.jsonObject(with: Data(trimmed.utf8))) as? [String: Any] else {
+                throw ClaudeRefusal("repeat isn't a JSON object that reads; send it as an object or text like \"weekly\".")
+            }
+            return try repeating(object)
+        }
+        guard let object = value as? [String: Any] else {
+            throw ClaudeRefusal("repeat must be text like \"weekly\" or an object with a frequency.")
+        }
+        guard let frequency = (object["frequency"] as? String)?.trimmingCharacters(in: .whitespaces), !frequency.isEmpty else {
+            throw ClaudeRefusal("frequency is required.")
+        }
+        var every: Int?
+        if let value = object["every"] {
+            // JSON's true and false arrive as NSNumber too; they aren't counts.
+            if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                every = number.intValue
+            } else if let text = value as? String, let number = Int(text) {
+                every = number
+            } else {
+                throw ClaudeRefusal("every must be a whole number.")
+            }
+        }
+        var weekdays: [String] = []
+        if let value = object["weekdays"] {
+            if let one = value as? String {
+                weekdays = [one]
+            } else if let list = value as? [Any], let names = list as? [String] {
+                weekdays = names
+            } else {
+                throw ClaudeRefusal("weekdays must be a list of names.")
+            }
+        }
+        var until: Day?
+        if let text = (object["until"] as? String)?.trimmingCharacters(in: .whitespaces), !text.isEmpty {
+            guard let day = Day(iso: text) else { throw ClaudeRefusal("until must be a date like 2026-03-14.") }
+            until = day
+        }
+        return try reminderRepeat(frequency, every: every, weekdays: weekdays, until: until)
+    }
+
     /// Sets `repeating` on an edit (nil leaves the repeat alone), as Reminders
     /// needs it: a repeat has a due date (today, when it has none) and ends
     /// on or after it. A habit's reminder and one repeating in a way Compass

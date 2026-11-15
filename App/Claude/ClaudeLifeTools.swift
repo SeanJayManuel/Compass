@@ -150,6 +150,9 @@ extension ClaudeTools {
                     row["createdByClaude"] = own.contains(id)
                 } else {
                     row["id"] = ClaudeRules.occurrenceID(id, start: event.start)
+                    // One Claude made here with create_event, which delete_event takes too.
+                    // `id` is the event's identifier already (a listing's ids end in a fractional time).
+                    if own.contains(id) { row["createdByClaude"] = true }
                 }
                 if event.isAllDay {
                     row["allDay"] = true

@@ -462,7 +462,7 @@ public enum ClaudeRules {
     public static func checkOwn(_ event: CalendarEvent, compassCalendarID: String?, own: Set<String>) throws {
         guard let compassCalendarID, event.calendarID == compassCalendarID else {
             throw ClaudeRefusal(
-                "\(event.title) isn't in the Compass calendar. Claude deletes only events it created there (move_event and edit_event work on their other calendars)."
+                "\(event.title) isn't in the Compass calendar. Claude changes there only events it created (move_event and edit_event work on their other calendars)."
             )
         }
         guard own.contains(event.id) else {
@@ -547,7 +547,7 @@ public enum ClaudeRules {
             + "create, rename or merge categories, add a transaction to a manual account (add_transaction), split one into categories, "
             + "change a transaction's note, one-off and reimbursable flags or category (edit_transaction), "
             + "change the budget's amounts and categories' roles (set_budget_amount, set_budget_role), "
-            + "create events, repeating or not, in the Compass calendar or another writable one (deleting only its own, in the Compass calendar), "
+            + "create events, repeating or not, in the Compass calendar or another writable one (deleting only the ones it made), "
             + "and move or edit events on any calendar Compass reads, or move them to another writable calendar."
     }
 
