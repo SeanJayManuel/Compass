@@ -36,12 +36,6 @@ import Testing
         #expect(rules.category(for: "Target") == "Shopping")
     }
 
-    @Test func applyingRulesFilesOnlyUncategorizedTransactions() {
-        let rules = CategoryRules.learn(from: [txn("Chipotle", "Restaurants")])
-        let filed = rules.apply(to: [txn("Chipotle", nil), txn("Chipotle", "Business"), txn("Unknown", nil)])
-        #expect(filed.map(\.category) == ["Restaurants", "Business", nil])
-    }
-
     /// Lunch at Costco and a Costco paycheck are the same merchant, but
     /// money in and money out each learn and follow a rule of their own.
     @Test func moneyInAndMoneyOutFromOneMerchantHaveSeparateRules() {
@@ -51,13 +45,19 @@ import Testing
         ])
         #expect(rules.category(for: "Costco") == "Eating Out")
         #expect(rules.category(for: "Costco", incoming: true) == "Paychecks")
-        let filed = rules.apply(to: [txn("Costco", nil, amount: -9), txn("Costco", nil, amount: 2700)])
-        #expect(filed.map(\.category) == ["Eating Out", "Paychecks"])
+    }
+
+    @Test func anImportedTradeNeverHidesPurchasesAtTheStore() {
+        let brokerage = UUID()
+        let trade = Transaction(
+            accountID: brokerage, day: Day(year: 2026, month: 1, day: 2), amount: -400, merchant: "Corner Market", category: "Buy", externalID: "t")
+        let rules = CategoryRules.imported(from: [trade, txn("Corner Market", "Groceries")], skipping: ["Buy"], investing: [brokerage])
+        #expect(rules.category(for: "Corner Market") == "Groceries")
     }
 
     @Test func spendingAtAMerchantNeverFilesMoneyFromIt() {
         let rules = CategoryRules.learn(from: [txn("Costco", "Eating Out", amount: -15)])
-        #expect(rules.apply(to: [txn("Costco", nil, amount: 2700)]).map(\.category) == [nil])
+        #expect(rules.category(for: "Costco", incoming: true) == nil)
     }
 
     /// A merchant filed some other way than by hand (a synced copy taking its
@@ -74,6 +74,29 @@ import Testing
         #expect(rules.category(for: "Paycheck", incoming: true) == "Paychecks")
         // Moving money is about the occasion, not the merchant.
         #expect(rules.category(for: "Venmo") == nil)
+    }
+
+    /// One card payment misfiled as Phone among many filed as payments once
+    /// taught every later payment to be Phone.
+    @Test func aStrayFilingNeverOutweighsAMerchantsTransfers() {
+        let payments = [
+            txn("Payment", "Credit Card Payment", amount: 50), txn("Payment", "Transfer", amount: 60),
+            txn("Payment", "Credit Card Payment", amount: 70), txn("Payment", "Phone", day: 9, amount: 112),
+            txn("Payment", "Phone", day: 10, amount: 113)
+        ]
+        let rules = CategoryRules().filling(from: payments, skipping: ["Transfer", "Credit Card Payment"])
+        #expect(rules.category(for: "Payment", incoming: true) == nil)
+    }
+
+    @Test func anImportTeachesTransfersOnlyForTrades() {
+        let brokerage = UUID()
+        var buy = txn("You Bought Index Fund", "Buy")
+        buy.accountID = brokerage
+        let rules = CategoryRules.imported(
+            from: [txn("Dress Shop", "Transfer"), txn("Cafe", "Eating Out"), buy], skipping: ["Transfer", "Buy"], investing: [brokerage])
+        #expect(rules.category(for: "Dress Shop") == nil)
+        #expect(rules.category(for: "Cafe") == "Eating Out")
+        #expect(rules.category(for: "You Bought Index Fund") == "Buy")
     }
 
     @Test func filingMoneyInSetsOnlyTheMoneyInRule() {

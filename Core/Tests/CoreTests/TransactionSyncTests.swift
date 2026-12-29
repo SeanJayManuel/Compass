@@ -46,7 +46,7 @@ import Testing
                 == Day(ordinal: today.ordinal - 89))
     }
 
-    @Test func newTransactionsAreDatedFiledAndDeduplicated() {
+    @Test func newTransactionsAreDatedAndDeduplicatedWithNoCategoryYet() {
         let checking = Account(name: "Checking", accountClass: .cash, source: .simplefin, externalID: "ACT-checking")
         let remote = SimpleFINAccount(
             id: "ACT-checking", name: "Checking", institution: nil, balance: 1, balanceDate: .now,
@@ -59,17 +59,15 @@ import Testing
                     amount: 5000, payee: "ACME PAYROLL", description: "ACME PAYROLL")
             ]
         )
-        var rules = CategoryRules()
-        rules.file(merchant: "Blue Bottle", as: "Coffee Shops")
 
         let new = SyncMerge.newTransactions(
             fetched: [remote], accounts: [checking], knownExternalIDs: ["simplefin:ACT-checking:TRN-2"],
-            rules: rules, timeZone: utc, today: Day(year: 2026, month: 12, day: 1))
+            timeZone: utc, today: Day(year: 2026, month: 12, day: 1))
 
         #expect(new.count == 1)
         #expect(new.first?.externalID == "simplefin:ACT-checking:TRN-1")
         #expect(new.first?.accountID == checking.id)
-        #expect(new.first?.category == "Coffee Shops")
+        #expect(new.first?.category == nil)
         #expect(new.first?.day == Day(Date(timeIntervalSince1970: 1_792_800_000), in: utc))
     }
 
@@ -84,7 +82,7 @@ import Testing
         }
         let new = SyncMerge.newTransactions(
             fetched: [remote("ACT-A"), remote("ACT-B")], accounts: [a, b], knownExternalIDs: [],
-            rules: CategoryRules(), timeZone: utc, today: Day(year: 2026, month: 12, day: 1))
+            timeZone: utc, today: Day(year: 2026, month: 12, day: 1))
         #expect(Set(new.map(\.externalID)).count == 2)
     }
 

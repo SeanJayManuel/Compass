@@ -90,12 +90,12 @@ extension SyncMerge {
     }
 
     /// Fetched transactions not seen before, on their accounts, dated on the
-    /// local day they posted (never after today), and filed by the rules.
+    /// local day they posted (never after today). None has a category yet:
+    /// `SyncFiling` files them once the whole sync is in.
     public static func newTransactions(
         fetched: [SimpleFINAccount],
         accounts: [Account],
         knownExternalIDs: Set<String>,
-        rules: CategoryRules,
         timeZone: TimeZone,
         today: Day
     ) -> [Transaction] {
@@ -120,7 +120,7 @@ extension SyncMerge {
                     ))
             }
         }
-        return rules.apply(to: new)
+        return new
     }
 }
 

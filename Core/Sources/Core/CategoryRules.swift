@@ -47,10 +47,31 @@ public struct CategoryRules: Hashable, Sendable {
 
     /// These rules, with merchants that have none learning from how they were
     /// filed, however they got there. Transfer categories teach nothing:
-    /// moving money is about the occasion, not the merchant.
+    /// moving money is about the occasion, not the merchant. They still count
+    /// as filings, together, so a stray one among a merchant's many transfers
+    /// (a card payment misfiled as Phone) doesn't become its rule.
     public func filling(from history: [Transaction], skipping transfers: Set<String>) -> CategoryRules {
-        let learned = Self.learn(from: history.filter { $0.category.map { !transfers.contains($0) } ?? false })
-        return CategoryRules(byMerchant.merging(learned.byMerchant) { stored, _ in stored })
+        // No category is named this: names are tidied, so none starts with a space.
+        let transfer = " transfer"
+        let learned = Self.learn(
+            from: history.map { transaction in
+                guard let category = transaction.category, transfers.contains(category) else { return transaction }
+                var pooled = transaction
+                pooled.category = transfer
+                return pooled
+            }
+        ).byMerchant.filter { $0.value != transfer }
+        return CategoryRules(byMerchant.merging(learned) { stored, _ in stored })
+    }
+
+    /// What an import teaches: how each merchant was filed. Transfers teach
+    /// only on `investing` accounts, where the merchant is the trade ("You
+    /// bought ..."); on an everyday account they'd hide its next purchase, so
+    /// how a merchant was filed there comes first.
+    public static func imported(from transactions: [Transaction], skipping transfers: Set<String>, investing: Set<UUID>) -> CategoryRules {
+        CategoryRules()
+            .filling(from: transactions.filter { !investing.contains($0.accountID) }, skipping: transfers)
+            .filling(from: transactions.filter { investing.contains($0.accountID) }, skipping: [])
     }
 
     public func category(for merchant: String, incoming: Bool = false) -> String? {
@@ -84,16 +105,5 @@ public struct CategoryRules: Hashable, Sendable {
             if match.map({ candidate < $0 }) ?? true { match = candidate }
         }
         return match
-    }
-
-    /// Files uncategorized transactions whose merchant has a rule for money
-    /// moving their way.
-    public func apply(to transactions: [Transaction]) -> [Transaction] {
-        transactions.map { transaction in
-            guard transaction.category == nil, let category = byMerchant[Self.key(for: transaction)] else { return transaction }
-            var filed = transaction
-            filed.category = category
-            return filed
-        }
     }
 }

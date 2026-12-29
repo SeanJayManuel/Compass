@@ -84,4 +84,18 @@ import Testing
         #expect(pending.waiting.map(\.id) == [a, b])
         #expect(pending.waiting.first?.savesAt == start.addingTimeInterval(PendingDecisions.window))
     }
+
+    /// Choosing a category waits like the rest, so a slip never becomes a rule.
+    @Test func aChosenCategoryWaitsAndTheLastChoiceWins() {
+        var pending = PendingDecisions()
+        pending.decide(a, .file(category: "Gifts", always: true), at: start)
+        pending.decide(b, .file(category: "Gas", always: true), at: start)
+        let undone = pending.undo(b)
+        #expect(undone)
+        pending.decide(a, .file(category: "Groceries", always: false), at: start.addingTimeInterval(3))
+        let early = pending.due(at: start.addingTimeInterval(5))
+        #expect(early.isEmpty)
+        let saved = pending.due(at: start.addingTimeInterval(8))
+        #expect(saved.map(\.decision) == [.file(category: "Groceries", always: false)])
+    }
 }

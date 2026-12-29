@@ -154,7 +154,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
             [
                 GuideEntry(
                     "Review",
-                    "Open a row for its full bank description, a check against current category rules, and how it counts in that month’s budget. The original reason was not saved; pending guesses do not teach their own explanation. Confirming keeps the existing treatment rather than adding spending again. Click a row or tab to the list: ↑↓ moves, Space selects a categorized new transaction, Return toggles details and Esc closes them. Confirm selected or all from the top bar; confirmation and transfer decisions wait five seconds with Undo."
+                    "Open a row for its full bank description, a check against current category rules, and how it counts in that month’s budget. The original reason was not saved; pending guesses do not teach their own explanation. Confirming keeps the existing treatment rather than adding spending again. Click a row or tab to the list: ↑↓ moves, Space selects a categorized new transaction, Return toggles details and Esc closes them. Confirm selected or all from the top bar; confirmations, category changes and transfer decisions wait five seconds with Undo."
                 ),
                 GuideEntry(
                     "Budget controls",
@@ -212,7 +212,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                 ),
                 GuideEntry(
                     "Transfers",
-                    "Moving money between your own accounts (a card payment, savings, funding the brokerage) is neither spending nor income. Money out of one account and exactly the same amount into another within 3 business days pairs up and is filed under Transfer."
+                    "Moving money between your own accounts (a card payment, savings, funding the brokerage) is neither spending nor income. Money out of one account and exactly the same amount into another within 3 business days pairs up and is filed under Transfer. When the bank words both sides like a transfer it skips Review; otherwise it waits for you there."
                 ),
                 GuideEntry(
                     "One-sided transfers",
@@ -220,7 +220,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                 ),
                 GuideEntry(
                     "Categories",
-                    "A merchant rule files that merchant's transactions in one category. Without one, Compass guesses from the merchant and the category's name. New transactions wait in Review for you to confirm."
+                    "A merchant rule files that merchant's transactions in one category. Without one, Compass guesses from the merchant and the category's name. Only what you confirm teaches a rule: choose \"Always\" to set it or \"Just this one\" to leave it alone. Store and paycheck rules don't apply in investing accounts. New transactions wait in Review for you to confirm."
                 ),
                 GuideEntry(
                     "Flags and splits",

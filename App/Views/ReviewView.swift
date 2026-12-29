@@ -4,10 +4,10 @@ import SwiftData
 import SwiftUI
 
 /// Review, after Vult's Approvals: one list cleared from the top. New
-/// transactions wait with Compass's guess at a category (changing it confirms
-/// it and teaches the merchant's rule, as before); this month's money moved to
+/// transactions wait with Compass's guess at a category, to confirm or change
+/// (for that merchant always, or just this one); this month's money moved to
 /// accounts Compass can't see waits to be filed as a transfer or not. Every
-/// decision waits five seconds with Undo before it's saved (seam 48), and
+/// decision, a changed category too, waits five seconds with Undo before it's saved (seam 48), and
 /// anything still waiting is saved on leaving the page or quitting.
 struct ReviewView: View {
     @Environment(\.modelContext) private var context
@@ -29,11 +29,19 @@ struct ReviewView: View {
     @State private var pending = PendingDecisions()
     /// Each waiting decision's transaction and the words its row says.
     @State private var decidedRows: [UUID: (transaction: Core.Transaction, words: String)] = [:]
-    @State private var log: [(id: UUID, words: String, kept: Bool)] = []
+    @State private var log: [Decided] = []
     @State private var picked: Set<UUID> = []
     @State private var oneSided: [Core.Transaction] = []
     @State private var refiling = Refiling()
     @State private var now = Date.now
+
+    /// A saved decision, and the merchant's earlier charges it could bring along.
+    private struct Decided {
+        let id: UUID
+        let words: String
+        let kept: Bool
+        var move: Refiling.Move?
+    }
 
     var body: some View {
         let oneSidedIDs = Set(oneSided.map(\.id))
@@ -63,7 +71,7 @@ struct ReviewView: View {
                     if !fresh.isEmpty {
                         group(
                             "New transactions", count: fresh.count,
-                            note: "Confirm Compass's guess, or choose another category and Compass remembers it for that merchant."
+                            note: "Confirm Compass's guess, or choose another category, always for that merchant or just this once."
                         ) {
                             ForEach(fresh) { transaction in
                                 reviewRow(transaction, account: accounts[transaction.accountID] ?? "", transfer: false)
@@ -97,6 +105,14 @@ struct ReviewView: View {
                                         .foregroundStyle(entry.kept ? Palette.onPace : Palette.inkSecondary)
                                         .frame(width: 20 * TextSize.current.scale)
                                     Text(entry.words).foregroundStyle(Palette.ink).lineLimit(1)
+                                    if let move = entry.move {
+                                        Spacer(minLength: Spacing.s)
+                                        Button(move.count == 1 ? "Move 1 earlier charge too" : "Move \(move.count.formatted()) earlier charges too") {
+                                            bringAlong(move)
+                                        }
+                                        .linkButton()
+                                        .help("Still filed under \(move.from)")
+                                    }
                                 }
                                 .font(Typeface.body)
                                 .padding(.vertical, Spacing.s)
@@ -149,6 +165,7 @@ struct ReviewView: View {
             navigator.reviewConfirmableCount = counts[0]
             navigator.reviewSelectedCount = counts[1]
         }
+        .onAppear { refiling.decide = choose }
         .onChange(of: navigator.reviewConfirmRequest) { _, _ in decide(selected, .confirm) }
         .onChange(of: navigator.reviewConfirmAllRequest) { _, _ in decide(confirmable, .confirm) }
         .onChange(of: Set(toReview.compactMap(\.category)), initial: true) { _, inUse in refiling.inUse = inUse }
@@ -173,6 +190,8 @@ struct ReviewView: View {
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(200))
+                // Nothing counting down: leave the page undrawn.
+                guard !pending.waiting.isEmpty else { continue }
                 now = .now
                 save(pending.due(at: now))
             }
@@ -416,23 +435,42 @@ struct ReviewView: View {
 
     // MARK: Deciding and saving
 
+    /// A category picked on a row: the one it has confirms it.
+    private func choose(_ transaction: Core.Transaction, _ category: String, _ always: Bool) {
+        decide([transaction], category == transaction.category ? .confirm : .file(category: category, always: always))
+    }
+
+    private func bringAlong(_ move: Refiling.Move) {
+        do {
+            try CompassStore(context: context).refileSameMerchant(as: move.transaction, from: move.from, to: move.to, leaving: Set(pending.waiting.map(\.id)))
+            if let index = log.firstIndex(where: { $0.id == move.id }) { log[index].move = nil }
+        } catch {
+            refiling.problem = error.localizedDescription
+        }
+    }
+
     private func decide(_ transactions: [Core.Transaction], _ decision: ReviewDecision) {
         for transaction in transactions {
             let words =
                 switch decision {
                 case .confirm: "\(transaction.merchant) as \(transaction.category ?? "uncategorized")"
+                case .file(let category, let always): "\(transaction.merchant) as \(category)\(always ? "" : ", just this one")"
                 case .fileAsTransfer: "\(transaction.merchant) as a transfer"
                 case .notTransfer: "\(transaction.merchant) isn't a transfer"
                 }
             decidedRows[transaction.id] = (transaction, words)
             picked.remove(transaction.id)
         }
-        pending.decide(transactions.map(\.id), decision, at: .now)
+        now = .now
+        pending.decide(transactions.map(\.id), decision, at: now)
     }
 
     private func save(_ due: [PendingDecisions.Pending]) {
         guard !due.isEmpty else { return }
         let store = CompassStore(context: context)
+        var moves: [UUID: Refiling.Move] = [:]
+        // Decided too, but not saved yet: another row's rule mustn't refile them.
+        let undecided = Set(pending.waiting.map(\.id))
         var dismissed = Set(notTransfers.split(separator: "\n").map(String.init))
         do {
             let confirming = due.filter { $0.decision == .confirm }.map(\.id)
@@ -441,6 +479,10 @@ struct ReviewView: View {
                 guard let transaction = decidedRows[item.id]?.transaction else { continue }
                 switch item.decision {
                 case .confirm: break
+                case .file(let category, let always):
+                    if try store.file(transaction, as: category, always: always, leaving: undecided) {
+                        moves[item.id] = try Refiling.move(for: transaction, to: category, leaving: undecided, store: store)
+                    }
                 case .fileAsTransfer:
                     // Transfer-kind filing touches only that row: no merchant rule is learned.
                     _ = try store.file(transaction, as: TransferMatch.category)
@@ -462,7 +504,8 @@ struct ReviewView: View {
         notTransfers = dismissed.sorted().joined(separator: "\n")
         for item in due {
             if let row = decidedRows.removeValue(forKey: item.id) {
-                log.insert((item.id, (item.decision == .notTransfer ? "Kept " : "Filed ") + row.words, item.decision != .notTransfer), at: 0)
+                let kept = item.decision == .notTransfer
+                log.insert(Decided(id: item.id, words: (kept ? "Kept " : "Filed ") + row.words, kept: !kept, move: moves[item.id]), at: 0)
             }
         }
         log = Array(log.prefix(20))

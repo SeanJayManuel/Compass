@@ -2,8 +2,12 @@ import Foundation
 
 /// What Review does with a transaction once its wait is over.
 public enum ReviewDecision: Hashable, Sendable {
-    /// Keep the category it has; its merchant's rule follows.
+    /// Keep the category it has. Once confirmed it counts toward what its
+    /// merchant teaches.
     case confirm
+    /// File it under another category; `always` also makes that its merchant's
+    /// rule, otherwise it's just this one.
+    case file(category: String, always: Bool)
     /// File a one-sided transfer under Transfer.
     case fileAsTransfer
     /// A one-sided suggestion that isn't a transfer: never suggest it again.

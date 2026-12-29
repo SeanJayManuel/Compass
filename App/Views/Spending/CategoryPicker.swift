@@ -14,6 +14,8 @@ final class Refiling {
     var inUse: Set<String> = []
     var moving: Move?
     var problem: String?
+    /// Review's: takes the choice to wait with Undo instead of saving it now.
+    @ObservationIgnored var decide: ((_ transaction: Core.Transaction, _ category: String, _ always: Bool) -> Void)?
 
     /// After a charge moves category, the same merchant's others still in
     /// the old one, offered to move along.
@@ -31,23 +33,32 @@ final class Refiling {
     /// category, offers to move them too: an Anthropic charge moved out of
     /// Miscellaneous brings last months' with it. A transfer files only this
     /// one, and a charge moved out of a transfer doesn't offer to move the
-    /// merchant's other transfers, which are each their own occasion.
-    func file(_ transaction: Core.Transaction, as name: String, typed: Bool = false, in context: ModelContext) {
+    /// merchant's other transfers, which are each their own occasion. Not
+    /// `always` files just this one and leaves the merchant's rule alone.
+    func file(_ transaction: Core.Transaction, as name: String, typed: Bool = false, always: Bool = true, in context: ModelContext) {
         let store = CompassStore(context: context)
         do {
             let category = typed ? try store.existingCategory(matching: name) : name
             guard !category.isEmpty else { return }
+            if let decide { return decide(transaction, category, always) }
             // Choosing the guess it already has confirms it.
             guard category != transaction.category else { return try store.confirm([transaction.id]) }
-            let ruled = try store.file(transaction, as: category)
-            guard ruled, let old = transaction.category,
-                (try store.kinds()[old] ?? CategoryKind.guess(old)) != .transfer
-            else { return }
-            let count = try store.sameMerchant(as: transaction, in: old)
-            if count > 0 { moving = Move(transaction: transaction, from: old, to: category, count: count) }
+            if try store.file(transaction, as: category, always: always) {
+                moving = try Self.move(for: transaction, to: category, store: store)
+            }
         } catch {
             problem = error.localizedDescription
         }
+    }
+
+    /// The merchant's other charges still in the category `transaction` had,
+    /// once its rule has changed; nil when there are none to offer.
+    static func move(for transaction: Core.Transaction, to category: String, leaving: Set<UUID> = [], store: CompassStore) throws -> Move? {
+        guard let old = transaction.category, old != category,
+            (try store.kinds()[old] ?? CategoryKind.guess(old)) != .transfer
+        else { return nil }
+        let count = try store.sameMerchant(as: transaction, in: old, leaving: leaving)
+        return count > 0 ? Move(transaction: transaction, from: old, to: category, count: count) : nil
     }
 }
 
@@ -79,7 +90,7 @@ private struct RefilingAlerts: ViewModifier {
                             refiling.problem = error.localizedDescription
                         }
                     },
-                    secondaryButton: .cancel(Text("Just this one"))
+                    secondaryButton: .cancel(Text(move.count == 1 ? "Leave it" : "Leave them"))
                 )
             }
             .alert(
@@ -126,11 +137,11 @@ struct CategoryButton: View {
         .accessibilityHint("Chooses a category")
         .popover(isPresented: $isPicking, arrowEdge: .bottom) {
             // Read when the picker opens, so rows don't redraw when it changes.
-            CategoryPicker(current: transaction.category, inUse: { refiling.inUse }) { name, typed in
+            CategoryPicker(current: transaction.category, inUse: { refiling.inUse }) { name, typed, always in
                 isPicking = false
                 // Once the popover has started closing, so the offer to move
                 // the merchant's other charges can show.
-                DispatchQueue.main.async { refiling.file(transaction, as: name, typed: typed, in: context) }
+                DispatchQueue.main.async { refiling.file(transaction, as: name, typed: typed, always: always, in: context) }
             }
         }
     }
@@ -148,10 +159,12 @@ struct CategoryButton: View {
 private struct CategoryPicker: View {
     let current: String?
     let inUse: () -> Set<String>
-    let choose: (_ name: String, _ typed: Bool) -> Void
+    let choose: (_ name: String, _ typed: Bool, _ always: Bool) -> Void
     @Environment(\.modelContext) private var context
     @State private var categories: [String] = []
     @State private var text = ""
+    /// Whether the choice becomes the merchant's rule.
+    @State private var always = true
     /// The rows' own height. A popover sizes to what's inside it, and a
     /// scroll view asks for almost nothing, so without it the list is a sliver.
     @State private var listHeight: CGFloat = 0
@@ -173,21 +186,21 @@ private struct CategoryPicker: View {
                 .padding(Spacing.s)
                 .onSubmit {
                     if let exact {
-                        choose(exact, false)
+                        choose(exact, false, always)
                     } else if shown.count == 1 {
-                        choose(shown[0], false)
+                        choose(shown[0], false, always)
                     } else if shown.isEmpty, !typed.isEmpty {
-                        choose(typed, true)
+                        choose(typed, true, always)
                     }
                 }
             Rule()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !typed.isEmpty, exact == nil {
-                        PickerRow(title: "Add “\(typed)”", systemImage: "plus") { choose(typed, true) }
+                        PickerRow(title: "Add “\(typed)”", systemImage: "plus") { choose(typed, true, always) }
                     }
                     ForEach(shown, id: \.self) { name in
-                        PickerRow(title: name, systemImage: name == current ? "checkmark" : nil, category: name) { choose(name, false) }
+                        PickerRow(title: name, systemImage: name == current ? "checkmark" : nil, category: name) { choose(name, false, always) }
                             .disabled(name == current)
                     }
                 }
@@ -196,10 +209,21 @@ private struct CategoryPicker: View {
             }
             .frame(height: min(listHeight, 320 * scale))
             Rule()
-            Text("Compass remembers the category for this merchant. A transfer is filed on its own.")
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Picker("Apply to", selection: $always) {
+                    Text("Always").tag(true)
+                    Text("Just this one").tag(false)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                Text(
+                    always
+                        ? "Compass files this merchant this way from now on. A transfer is always just this one."
+                        : "Compass learns nothing from it."
+                )
                 .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(Spacing.s)
+            }
+            .padding(Spacing.s)
         }
         .frame(width: 280 * scale)
         .onAppear {

@@ -16,13 +16,18 @@ extension CompassStore {
     /// Saves a transaction's note, flags, category, split and the goal that
     /// paid for it; nothing else
     /// about it changes. Filing all of it one way takes a split off.
-    func save(_ edit: TransactionEdit, for id: UUID) throws {
+    /// A category they chose is confirmed, and one taken back is asked about.
+    func save(_ edit: TransactionEdit, for id: UUID, undoing: Bool = false) throws {
         var one = FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.id == id })
         one.fetchLimit = 1
         guard let record = try context.fetch(one).first else { return }
         let edit = edit.saving(over: TransactionEdit(record.transaction))
         // Goals' progress reads what they paid for; other edits leave it alone.
         let touchesGoal = record.paidFromGoal != nil || edit.paidFromGoal != nil
+        if record.category != edit.category {
+            record.reviewPending = undoing && edit.category != nil ? true : nil
+            record.ruleExempt = nil
+        }
         record.category = edit.category
         record.splits = edit.splits
         record.note = edit.note
@@ -47,29 +52,37 @@ extension CompassStore {
             ))
     }
 
-    /// The stored rules, with every merchant filed some other way (a synced
-    /// copy taking its Monarch twin's category) learning from its history.
-    func filingRules() throws -> CategoryRules {
-        let history = try transactions()
-        let kinds = try kinds()
-        let transfers = Set(history.compactMap(\.category).filter { (kinds[$0] ?? CategoryKind.guess($0)) == .transfer })
-        return try rules().filling(from: history, skipping: transfers)
+    /// Accounts whose transactions are trades. Their merchants and an everyday
+    /// account's are kept apart: a store is also a stock.
+    func investingAccounts() throws -> Set<UUID> {
+        Set(try accounts().filter { [.taxable, .retirement, .equity].contains($0.accountClass) }.map(\.id))
     }
 
-    /// Files transactions still without a category under a guess, to be
-    /// confirmed in review: the merchant's rule, a known merchant in its name
-    /// or bank text, or a common merchant word. One that reads like a move
-    /// between accounts stays unfiled for the transfer suggestions.
-    func guessOpenCategories() throws {
-        let rules = try filingRules()
-        let categories = try knownCategories()
-        let oneSided = TransferMatch.likelyOneSided(in: try transactions(), kinds: try kinds())
-        let open = try context.fetch(FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.category == nil }))
-        for record in open where !oneSided.contains(record.id) {
-            guard let guess = CategoryGuess.category(for: record.transaction, rules: rules, categories: categories) else { continue }
-            record.category = guess
-            // A guess is never filed without them seeing it.
-            record.reviewPending = true
+    /// Filed as "just this one", so no rule moves them.
+    func ruleExemptTransactions() throws -> Set<UUID> {
+        Set(try context.fetch(FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.ruleExempt == true })).map(\.id))
+    }
+
+    /// Files what a sync brought in (`SyncFiling`): transfers between their
+    /// accounts, then merchant rules, then guesses. Everything but a certain
+    /// transfer waits in Review. `since` is the first day the sync asked for.
+    func fileSynced(since: Day) throws {
+        let records = try context.fetch(FetchDescriptor<TransactionRecord>())
+        let kinds = try kinds()
+        let filings = SyncFiling.plan(
+            for: records.map(\.transaction), waiting: Set(records.filter { $0.reviewPending == true }.map(\.id)),
+            unlearned: Set(records.filter { $0.ruleExempt == true }.map(\.id)), rules: try rules(), kinds: kinds,
+            categories: try knownCategories(), investing: try investingAccounts(), since: since)
+        guard !filings.isEmpty else { return }
+        for record in records {
+            guard let filing = filings[record.id] else { continue }
+            record.category = filing.category
+            record.reviewPending = filing.needsReview ? true : nil
+        }
+        if filings.values.contains(where: { $0.category == TransferMatch.category }),
+            (kinds[TransferMatch.category] ?? CategoryKind.guess(TransferMatch.category)) != .transfer
+        {
+            try setKind(.transfer, for: TransferMatch.category)
         }
         try context.save()
     }
@@ -96,7 +109,10 @@ extension CompassStore {
         for account in plan.newAccounts { context.insert(AccountRecord(account)) }
         for transaction in plan.transactions { context.insert(TransactionRecord(transaction)) }
         let existing = try rules().all
-        for (merchant, category) in CategoryRules.learn(from: plan.transactions).all where existing[merchant] == nil {
+        let kinds = try kinds()
+        let transfers = Set(plan.transactions.compactMap(\.category).filter { (kinds[$0] ?? CategoryKind.guess($0)) == .transfer })
+        let learned = CategoryRules.imported(from: plan.transactions, skipping: transfers, investing: try investingAccounts())
+        for (merchant, category) in learned.all where existing[merchant] == nil {
             context.insert(CategoryRuleRecord(merchantKey: merchant, category: category))
         }
         try context.save()
@@ -113,6 +129,7 @@ extension CompassStore {
         guard !pairs.isEmpty else { return }
         for pair in pairs {
             guard let imported = byID[pair.imported], let synced = byID[pair.synced] else { continue }
+            if synced.category == nil || synced.category == imported.category { synced.ruleExempt = imported.ruleExempt }
             if synced.category == nil { synced.category = imported.category }
             // Monarch's copy was history, already looked over.
             synced.reviewPending = nil
@@ -149,18 +166,20 @@ extension CompassStore {
     /// sets the merchant's rule and files the merchant's other uncategorized
     /// transactions the same way. A transfer files only this one: moving
     /// money is about the occasion, not the merchant, so one Venmo cash-out
-    /// never makes every Venmo charge a transfer. Returns whether the
-    /// merchant's rule was set.
+    /// never makes every Venmo charge a transfer. Not `always` files only this
+    /// one too, and it teaches nothing. `leaving` are ones already decided,
+    /// whose own choice stands. Returns whether the merchant's rule was set.
     @discardableResult
-    func file(_ transaction: Transaction, as category: String) throws -> Bool {
+    func file(_ transaction: Transaction, as category: String, always: Bool = true, leaving: Set<UUID> = []) throws -> Bool {
         let id = transaction.id
         let kind = try kinds()[category] ?? CategoryKind.guess(category)
-        guard kind != .transfer else {
+        guard always, kind != .transfer else {
             var one = FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.id == id })
             one.fetchLimit = 1
             if let record = try context.fetch(one).first {
                 record.refile(category)
                 record.reviewPending = nil
+                record.ruleExempt = always ? nil : true
             }
             try context.save()
             return false
@@ -181,9 +200,18 @@ extension CompassStore {
                 predicate: #Predicate {
                     $0.category == nil || $0.reviewPending == true || $0.id == id
                 }))
-        for record in open where record.id == id || CategoryRules.key(merchant: record.merchant, incoming: record.amount > 0) == key {
+        let investing = try investingAccounts()
+        let trade = investing.contains(transaction.accountID)
+        for record in open
+        where record.id == id
+            || !leaving.contains(record.id) && investing.contains(record.accountID) == trade
+                && CategoryRules.key(merchant: record.merchant, incoming: record.amount > 0) == key
+        {
             record.refile(category)
-            if record.id == id { record.reviewPending = nil }
+            if record.id == id {
+                record.reviewPending = nil
+                record.ruleExempt = nil
+            }
         }
         try context.save()
         return true
@@ -321,15 +349,15 @@ extension CompassStore {
     /// The same merchant's other transactions filed under `category`, such as
     /// last months' Anthropic charges still in Miscellaneous after this
     /// month's was moved.
-    func sameMerchant(as transaction: Transaction, in category: String) throws -> Int {
-        try records(sameMerchantAs: transaction, in: category).count
+    func sameMerchant(as transaction: Transaction, in category: String, leaving: Set<UUID> = []) throws -> Int {
+        try records(sameMerchantAs: transaction, in: category).count { !leaving.contains($0.id) }
     }
 
     /// Moves the same merchant's other transactions from `old` to `new`.
     /// Returns how many moved.
     @discardableResult
-    func refileSameMerchant(as transaction: Transaction, from old: String, to new: String) throws -> Int {
-        let records = try records(sameMerchantAs: transaction, in: old)
+    func refileSameMerchant(as transaction: Transaction, from old: String, to new: String, leaving: Set<UUID> = []) throws -> Int {
+        let records = try records(sameMerchantAs: transaction, in: old).filter { !leaving.contains($0.id) }
         for record in records { record.refile(new) }
         try context.save()
         return records.count
@@ -339,12 +367,17 @@ extension CompassStore {
         let name: String? = category
         let id = transaction.id
         guard !Merchant.key(transaction.merchant).isEmpty else { return [] }
+        let investing = try investingAccounts()
+        let trade = investing.contains(transaction.accountID)
         // The same direction only: refiling a paycheck never moves lunches.
         let key = CategoryRules.key(for: transaction)
         var descriptor = FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.category == name && $0.id != id })
-        descriptor.propertiesToFetch = [\.id, \.merchant, \.category, \.amount, \.splitsData]
-        // A split stays as it was made.
-        return try context.fetch(descriptor).filter { $0.splitsData == nil && CategoryRules.key(merchant: $0.merchant, incoming: $0.amount > 0) == key }
+        descriptor.propertiesToFetch = [\.id, \.accountID, \.merchant, \.category, \.amount, \.splitsData, \.ruleExempt]
+        // A split stays as it was made, and so does one filed as "just this one".
+        return try context.fetch(descriptor).filter {
+            $0.splitsData == nil && $0.ruleExempt != true && investing.contains($0.accountID) == trade
+                && CategoryRules.key(merchant: $0.merchant, incoming: $0.amount > 0) == key
+        }
     }
 
     // MARK: Changes Claude makes (seam 31)

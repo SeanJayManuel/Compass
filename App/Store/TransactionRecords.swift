@@ -16,6 +16,9 @@ final class TransactionRecord {
     /// (a guess counts in the budget meanwhile). Nil for history, which
     /// arrived reviewed, and for stores from before review.
     var reviewPending: Bool?
+    /// True when it was filed as "just this one", so it teaches its merchant
+    /// nothing. Nil otherwise, and for stores from before.
+    var ruleExempt: Bool?
     /// Their note, and whether it's a one-off or owed back to them (all of it
     /// when `reimbursableAmount` is nil). Never from a sync.
     var note: String = ""

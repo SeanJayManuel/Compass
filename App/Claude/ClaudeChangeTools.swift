@@ -695,7 +695,7 @@ extension ClaudeTools {
         case .transactionEdited(let transactionID, let before, let after):
             guard let current = try store.transaction(transactionID) else { throw Problem("That transaction is gone.") }
             guard let restored = ClaudeRules.restore(current: TransactionEdit(current), before: before, after: after) else { throw changedSince }
-            try store.save(restored, for: transactionID)
+            try store.save(restored, for: transactionID, undoing: true)
         case .budgetChanged(let before, let after):
             guard
                 let restored = ClaudeRules.undoBudget(

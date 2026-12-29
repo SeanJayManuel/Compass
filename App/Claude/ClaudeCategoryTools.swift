@@ -108,7 +108,8 @@ extension ClaudeTools {
         var refiled: [Refiled] = []
         if try args.bool("refile_past") ?? false {
             let kinds = try store.kinds()
-            let all = try store.transactions()
+            let exempt = try store.ruleExemptTransactions()
+            let all = try store.transactions().filter { !exempt.contains($0.id) }
             let transfers = Set(all.compactMap(\.category).filter { (kinds[$0] ?? CategoryKind.guess($0)) == .transfer })
             refiled = ClaudeRules.refile(all, key: key, to: category, transfers: transfers)
             try store.setCategories(Dictionary(uniqueKeysWithValues: refiled.map { ($0.id, .some(category)) }))

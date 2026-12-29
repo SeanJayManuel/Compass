@@ -62,17 +62,30 @@ public enum TransferMatch {
         return Set(
             transactions.filter { transaction in
                 guard transaction.category == nil, !paired.contains(transaction.id) else { return false }
-                let words = " " + Merchant.key(transaction.merchant + " " + transaction.statement) + " "
-                if peopleApps.contains(where: { words.contains(" \($0) ") }) { return false }
-                return transferWording.contains { words.contains(" \($0) ") }
+                return suggestsTransfer(transaction)
             }.map(\.id))
+    }
+
+    /// Whether its wording alone reads like a move between accounts.
+    static func suggestsTransfer(_ transaction: Transaction) -> Bool { reads(transaction, transferWording) }
+
+    /// Whether its wording could be one side of a pair. Looser than a
+    /// suggestion: "Deposit from" may be pay, until it meets its other side.
+    static func readsAsSide(_ transaction: Transaction) -> Bool { reads(transaction, transferWording + sideWording) }
+
+    private static func reads(_ transaction: Transaction, _ wording: [String]) -> Bool {
+        let words = " " + Merchant.key(transaction.merchant + " " + transaction.statement) + " "
+        if peopleApps.contains(where: { words.contains(" \($0) ") }) { return false }
+        return wording.contains { words.contains(" \($0) ") }
     }
 
     static let transferWording = [
         "online transfer", "internal transfer", "mobile transfer", "ach transfer",
         "transfer to", "transfer from", "autopay", "auto pay", "payment thank you",
-        "credit card payment", "card payment", "epay"
+        "credit card payment", "card payment", "epay",
+        "credit crd", "funds transfer", "bkg svc"
     ]
+    static let sideWording = ["deposit from", "withdrawal to"]
     static let peopleApps = ["zelle", "venmo", "paypal", "cash app", "cashapp"]
 
     /// Only uncategorized transactions, and ones already in a transfer-kind
@@ -106,8 +119,8 @@ public enum TransferMatch {
 
     /// Greedy pairing, closest calendar days first, of transactions not yet
     /// in `used`; marks each side it pairs.
-    private static func match(
-        _ open: [Transaction], within days: Int, used: inout Set<UUID>,
+    static func match(
+        _ open: [Transaction], within days: Int = dayTolerance, used: inout Set<UUID>,
         allowing allowed: (Transaction, Transaction) -> Bool = { _, _ in true }
     ) -> [TransferPair] {
         // Keyed by the amount's magnitude in cents, so 1500 and 1500.00 meet.

@@ -20,7 +20,7 @@ A personal, local-first Mac app for net worth, accounts, goals, spending and a L
 
 - **`Core/Sources/Core/`** — all logic, one file per seam, tests in `Core/Tests/CoreTests/<Name>Tests.swift`.
   - Net worth: `NetWorthSeries`, `TimeRange`, `Staleness`, `BalanceSnapshot`, `Account`, `Day`, `Contributions`, `MonthlyReview`
-  - Sync: `SimpleFINClient`, `SyncMerge`, `AutoSync`, `TransactionDedupe`, `TransferMatch`
+  - Sync: `SimpleFINClient`, `SyncMerge`, `AutoSync`, `SyncFiling`, `TransactionDedupe`, `TransferMatch`
   - Imports: `MonarchBalanceImport`, `MonarchTransactionImport`, `CSV`, `Backup`
   - Goals: `Goal`, `GoalProgress`, `GoalAttention`, `GoalLifecycle`, `GoalFunding`
   - Pay: `Pay`

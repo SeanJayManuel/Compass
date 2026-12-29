@@ -79,7 +79,8 @@ struct ReviewDetails: View {
         if transferCandidate {
             return "The bank’s wording suggests a move to or from an account Compass cannot see. Check the full description before filing it as a transfer."
         }
-        guard let match = CategoryGuess.explanation(for: transaction, rules: reading.rules, categories: reading.categories) else {
+        guard let match = CategoryGuess.explanation(for: transaction, rules: reading.rules, categories: reading.categories, skipping: reading.skipping)
+        else {
             return transaction.category == nil
                 ? "No current merchant rule or common-word match. Choose a category before confirming."
                 : "No current merchant rule or common-word match explains this category. Keep it if it is right, or choose another."
@@ -174,16 +175,22 @@ struct ReviewDetails: View {
                             ($0.merchantKey, $0.category)
                         }, uniquingKeysWith: { first, _ in first }))
                 let schedule = try context.fetch(FetchDescriptor<BudgetRecord>()).first?.schedule ?? BudgetSchedule(BudgetPlan(flexibleBudget: 0))
-                let transferCategories = Set(history.compactMap(\.category).filter { (kinds[$0] ?? CategoryKind.guess($0)) == .transfer })
+                let transferCategories = Set(history.compactMap(\.category)).union(rules.all.values)
+                    .filter { (kinds[$0] ?? CategoryKind.guess($0)) == .transfer }
+                let investing = Set(
+                    try context.fetch(FetchDescriptor<AccountRecord>()).map(\.account)
+                        .filter { [.taxable, .retirement, .equity].contains($0.accountClass) }.map(\.id))
+                let trade = investing.contains(transaction.accountID)
                 // Pending guesses never explain themselves by teaching a rule.
-                let confirmed = records.filter { $0.reviewPending != true }.map(\.transaction)
+                let confirmed = records.filter { $0.reviewPending != true && $0.ruleExempt != true }.map(\.transaction)
                 let matched = TransferMatch.toFile(in: history, kinds: kinds).contains(transaction.id)
                 try Task.checkCancellation()
                 return ReviewReading(
-                    rules: rules.filling(from: confirmed, skipping: transferCategories),
-                    categories: Set(rules.all.values).union(kinds.keys).union(schedule.categories).union(history.compactMap(\.category)), kinds: kinds,
+                    rules: SyncFiling.learned(rules, from: confirmed, transfers: transferCategories, investing: investing, onInvesting: trade),
+                    categories: trade ? [] : Set(rules.all.values).union(kinds.keys).union(schedule.categories).union(history.compactMap(\.category)),
+                    kinds: kinds,
                     plan: schedule.plan(for: Month(transaction.day)),
-                    matchedTransfer: matched)
+                    matchedTransfer: matched, skipping: trade ? [] : transferCategories)
             }
             let value = try await withTaskCancellationHandler {
                 try await worker.value
@@ -205,4 +212,6 @@ private struct ReviewReading: Sendable {
     let kinds: [String: CategoryKind]
     let plan: BudgetPlan
     let matchedTransfer: Bool
+    /// Categories a word in the name can't suggest, as `SyncFiling` guesses.
+    let skipping: Set<String>
 }

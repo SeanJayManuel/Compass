@@ -16,11 +16,18 @@ public enum CategoryGuess {
         public let evidence: Evidence
     }
 
-    public static func category(for transaction: Transaction, rules: CategoryRules, categories: Set<String>) -> String? {
-        explanation(for: transaction, rules: rules, categories: categories)?.category
+    /// `skipping` names categories that only a merchant's own rule may give:
+    /// the transfer ones, for an everyday account, where a word in a name
+    /// ("mobile" in T-Mobile) would hide a purchase from spending.
+    public static func category(
+        for transaction: Transaction, rules: CategoryRules, categories: Set<String>, skipping: Set<String> = []
+    ) -> String? {
+        explanation(for: transaction, rules: rules, categories: categories, skipping: skipping)?.category
     }
 
-    public static func explanation(for transaction: Transaction, rules: CategoryRules, categories: Set<String>) -> Match? {
+    public static func explanation(
+        for transaction: Transaction, rules: CategoryRules, categories: Set<String>, skipping: Set<String> = []
+    ) -> Match? {
         let incoming = transaction.amount > 0
         if let ruled = rules.category(for: transaction.merchant, incoming: incoming) {
             return Match(category: ruled, evidence: .merchantRule)
@@ -28,7 +35,7 @@ public enum CategoryGuess {
         // Known merchants in this direction, by their key without the "+".
         let prefix = CategoryRules.key(merchant: "", incoming: incoming)
         let known = rules.all.compactMap { key, category -> (String, String)? in
-            guard key.hasPrefix(prefix), incoming || !key.hasPrefix("+") else { return nil }
+            guard key.hasPrefix(prefix), incoming || !key.hasPrefix("+"), !skipping.contains(category) else { return nil }
             let merchant = String(key.dropFirst(prefix.count))
             // Short names ("CA", "BP") turn up inside too many others.
             return merchant.count >= 4 ? (merchant, category) : nil

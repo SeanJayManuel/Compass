@@ -27,7 +27,7 @@ Manual entries, Claude's writes ────────────────
                                                SwiftUI screens and ClaudeTools read these
 ```
 
-- **Sync** (`App/Sync/SyncService`) asks `Core`'s `SimpleFINClient` for accounts and posted transactions, then `SyncMerge`, `TransactionDedupe`, `TransferMatch` and `CategoryRules` decide what to keep and how to file it. `AutoSync` limits automatic syncs to once a day.
+- **Sync** (`App/Sync/SyncService`) asks `Core`'s `SimpleFINClient` for accounts and posted transactions, then `SyncMerge`, `TransactionDedupe` and `SyncFiling` (`TransferMatch`, then `CategoryRules`, then `CategoryGuess`) decide what to keep and how to file it. `AutoSync` limits automatic syncs to once a day.
 - **Storage** (`App/Store/`) is SwiftData. Each `*Record` model converts to and from a `Core` value type (`AccountRecord.account`, `TransactionRecord.transaction`), and `CompassStore` offers typed reads and writes in `Core`'s terms. Views should ask `CompassStore` or a cache rather than build queries. `context.all(Record.self)` reads every record of a type; a failed fetch or background save is logged (subsystem `com.compass.store` in Console), and an edit that can't be saved goes through `SaveFailures.shared.attempt`, which shows one alert.
 - **Caches** recompute derived figures (net worth series, paychecks, the ⌘K index) in the background after saves, so screens open without doing that work.
 - **The store guard** (`Core/StoreGuard`, used by `CompassStore.container(at:)`) refuses to open a store with models or fields this build doesn't know, because SwiftData would silently drop them. A model or field removed on purpose must be listed in `CompassStore.retired`.

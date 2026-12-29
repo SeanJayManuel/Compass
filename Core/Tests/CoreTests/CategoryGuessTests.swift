@@ -96,4 +96,18 @@ import Testing
         #expect(match?.evidence == .commonWord("pizza"))
         #expect(CategoryGuess.explanation(for: txn("Joe's Pizza", amount: 12), rules: CategoryRules(), categories: categories) == nil)
     }
+
+    /// "Mobile" and "Main" came in as transfer rules from an import, and once
+    /// hid a phone bill and a bagel from spending.
+    @Test func aWordInANameNeverMakesAPurchaseATransfer() {
+        let rules = CategoryRules(["mobile": "Credit Card Payment", "main": "Transfer", "chase": "Credit Card Payment"])
+        func guess(_ merchant: String) -> String? {
+            CategoryGuess.category(for: txn(merchant), rules: rules, categories: categories, skipping: ["Transfer", "Credit Card Payment"])
+        }
+        #expect(guess("T-Mobile") == nil)
+        #expect(guess("Main Street Bagels") == nil)
+        #expect(guess("Main Street Pizza") == "Eating Out")
+        // Its own rule still files it.
+        #expect(guess("Chase") == "Credit Card Payment")
+    }
 }

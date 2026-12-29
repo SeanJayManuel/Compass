@@ -360,6 +360,10 @@
                     "a sync files money moving between their accounts under Transfer",
                     transfers.count == 4 && synced.first { $0.merchant == "Corner Bistro" }?.category == nil,
                     "\(transfers.count) of \(synced.count) filed")
+                let waiting = try context.fetch(FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.reviewPending == true }))
+                check(
+                    "matched transfers don't wait in Review", waiting.map(\.merchant) == ["Corner Bistro"],
+                    waiting.map(\.merchant).joined(separator: ", "))
                 check("filing transfers learns no merchant rule", try store.rules().all.isEmpty, "\(try store.rules().all.count) rules")
                 await SyncService(context: context, keychain: keychain, client: client).sync()
                 let refound = try store.fileTransfers()

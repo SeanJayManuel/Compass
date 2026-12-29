@@ -89,14 +89,12 @@ final class SyncService {
         try store.insert(
             SyncMerge.newTransactions(
                 fetched: fetched.accounts, accounts: accounts, knownExternalIDs: try store.knownExternalIDs(),
-                rules: try store.filingRules(), timeZone: .current, today: today
+                timeZone: .current, today: today
             ), pendingReview: true)
         try store.apply(plan)
         try store.removeDuplicateTransactions()
         // After dedupe, so a Monarch copy can't pair up and then be deleted.
-        try store.fileTransfers(since: since)
-        // Last, so a guess never hides a transfer that only pairs while unfiled.
-        try store.guessOpenCategories()
+        try store.fileSynced(since: since)
         problems = fetched.problems
         return plan.snapshots.count
     }
