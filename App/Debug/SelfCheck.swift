@@ -15,7 +15,7 @@
             let arguments = CommandLine.arguments
             if DataEnvironment.current == .sandbox, arguments.contains("--self-check-store") {
                 Task { @MainActor in
-                    let failures = runStoreOnly()
+                    let failures = await runStoreOnly()
                     log(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
                     exit(failures == 0 ? 0 : 1)
                 }
@@ -116,6 +116,11 @@
             }
             // Each group reports through check, which does the counting, so a
             // failure is counted once and always has a FAIL line saying what.
+            await runOffline(in: folder, check: check)
+            return failures
+        }
+
+        private static func runOffline(in folder: URL, check: (String, Bool, String) -> Void) async {
             await runAccountChecks(in: folder, check: check)
             await runSpendingChecks(in: folder, check: check)
             await runBudgetChecks(in: folder, check: check)
@@ -124,18 +129,17 @@
             runBackupCheck(in: folder, check: check)
             await runLinkedCheck(in: folder, check: check)
             runStoreGuardCheck(in: folder, check: check)
-            return failures
         }
 
-        /// Only the store checks, which need no SimpleFIN token:
+        /// Every check that needs no SimpleFIN token (syncs use a fake Bridge):
         ///
         ///     Compass --sandbox --self-check-store
-        private static func runStoreOnly() -> Int {
+        private static func runStoreOnly() async -> Int {
             var failures = 0
             let folder = URL.temporaryDirectory.appending(path: "CompassSelfCheck-\(UUID().uuidString)")
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
-            runStoreGuardCheck(in: folder) { name, ok, detail in
+            await runOffline(in: folder) { name, ok, detail in
                 log("\(ok ? "PASS" : "FAIL") \(name)\(detail.isEmpty ? "" : " (\(detail))")")
                 if !ok { failures += 1 }
             }
@@ -272,6 +276,26 @@
                 try store.file(mystery, as: "Shopping")
                 check("filing sets the merchant's rule", try store.rules().category(for: "MYSTERY SHOP") == "Shopping", "")
 
+                // One employer: its cafe, and an order from its store.
+                func acme(_ amount: Decimal, _ statement: String, _ category: String?) -> Core.Transaction {
+                    Transaction(
+                        accountID: mystery.accountID, day: mystery.day, amount: amount, merchant: "Acme", statement: statement, category: category,
+                        externalID: UUID().uuidString)
+                }
+                let order = acme(-90, "ACME100000001", nil), lunch = acme(-9, "CAF ACME TOWER C", nil)
+                let kindRows = [acme(-14, "CAF ACME TOWER", "Restaurants"), acme(-15, "CAF ACME TOWER", "Restaurants"), order, lunch]
+                try store.insert(kindRows)
+                try store.file(order, as: "Shopping")
+                let acmeRules = try store.rules().all
+                let lunchNow = try store.transaction(lunch.id)
+                check(
+                    "always covers one kind of a merchant's transactions",
+                    acmeRules["acme"] == nil && acmeRules[MerchantWordings.key(for: order)] == "Shopping" && lunchNow?.category == nil,
+                    "\(acmeRules.count) rules")
+                let kindIDs = Set(kindRows.map(\.id))
+                for record in try context.fetch(FetchDescriptor<TransactionRecord>()) where kindIDs.contains(record.id) { context.delete(record) }
+                try store.setRule(MerchantWordings.key(for: order), to: nil)
+
                 // Transactions by sync, from a fake Bridge, twice.
                 let posted = Int(today.startDate(in: .current).timeIntervalSince1970) + 3600
                 let body =
@@ -391,11 +415,13 @@
                     Month(today), transactions: try store.transactions(), kinds: try store.kinds(),
                     plan: try store.budgetPlan(for: Month(today)))
                 let bistro = Decimal(string: "42.50")!
+                // Pay is planned as two of the latest paycheck, not the 5,200 typed in.
                 check(
                     "the budget sheet sets income against fixed bills and flexible spending",
-                    sheet.income.actual == 5000 && sheet.income.planned == 5200 && sheet.fixed.actual == 2100
+                    sheet.income.actual == 5000 && sheet.income.planned == 10_000 && sheet.fixed.actual == 2100
                         && sheet.fixed.planned == 2170 && sheet.flexible.actual == bistro && sheet.actualNet == 5000 - 2100 - bistro,
-                    "income \(sheet.income.actual), fixed \(sheet.fixed.actual), flexible \(sheet.flexible.actual)")
+                    "income \(sheet.income.actual), fixed \(sheet.fixed.actual), flexible \(sheet.flexible.actual), net \(sheet.actualNet); planned income \(sheet.income.planned), fixed \(sheet.fixed.planned)"
+                )
                 check("the fixed plan is the emergency-fund basis", sheet.emergencyFund.sixMonths == 13_020, "\(sheet.emergencyFund.sixMonths)")
 
                 // An example: an Anthropic charge in Miscellaneous moves to a
@@ -410,7 +436,7 @@
                     return
                 }
                 try store.file(anthropic, as: "Software")
-                let others = try store.sameMerchant(as: anthropic, in: "Miscellaneous")
+                let others = try store.sameMerchant(as: anthropic, in: "Miscellaneous", to: "Software")
                 try store.refileSameMerchant(as: anthropic, from: "Miscellaneous", to: "Software")
                 let afterMove = try store.transactions()
                 let rule = try store.rules().category(for: "ANTHROPIC")

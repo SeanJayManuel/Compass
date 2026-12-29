@@ -57,7 +57,7 @@ final class Refiling {
         guard let old = transaction.category, old != category,
             (try store.kinds()[old] ?? CategoryKind.guess(old)) != .transfer
         else { return nil }
-        let count = try store.sameMerchant(as: transaction, in: old, leaving: leaving)
+        let count = try store.sameMerchant(as: transaction, in: old, to: category, leaving: leaving)
         return count > 0 ? Move(transaction: transaction, from: old, to: category, count: count) : nil
     }
 }
@@ -217,7 +217,7 @@ private struct CategoryPicker: View {
                 .pickerStyle(.segmented).labelsHidden()
                 Text(
                     always
-                        ? "Compass files this merchant this way from now on. A transfer is always just this one."
+                        ? "Compass files ones like this from this merchant this way from now on. A transfer is always just this one."
                         : "Compass learns nothing from it."
                 )
                 .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)

@@ -220,7 +220,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                 ),
                 GuideEntry(
                     "Categories",
-                    "A merchant rule files that merchant's transactions in one category. Without one, Compass guesses from the merchant and the category's name. Only what you confirm teaches a rule: choose \"Always\" to set it or \"Just this one\" to leave it alone. Store and paycheck rules don't apply in investing accounts. New transactions wait in Review for you to confirm."
+                    "A merchant rule files that merchant's transactions in one category. Without one, Compass guesses from the merchant and the category's name. Only what you confirm teaches a rule: choose \"Always\" to set it or \"Just this one\" to leave it alone. Store and paycheck rules don't apply in investing accounts. When one merchant is your pay, a cafe and a store, the bank's wording tells them apart, and each keeps its own category. A deposit over $1,000 is never filed as spending without asking. New transactions wait in Review for you to confirm."
                 ),
                 GuideEntry(
                     "Flags and splits",

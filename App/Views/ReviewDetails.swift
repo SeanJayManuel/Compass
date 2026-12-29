@@ -79,6 +79,18 @@ struct ReviewDetails: View {
         if transferCandidate {
             return "The bank’s wording suggests a move to or from an account Compass cannot see. Check the full description before filing it as a transfer."
         }
+        let rule = reading.rules.category(for: transaction.merchant, incoming: transaction.amount > 0)
+        switch reading.wordings?.answer(for: transaction, rule: rule) {
+        case .file(let category):
+            let reason = "The bank words this like others from this merchant filed as \(category)."
+            guard let current = transaction.category, current != category else { return reason }
+            return "Currently filed as \(current). \(reason) Nothing changes until you choose a category."
+        case .unfamiliar:
+            return "This merchant has more than one kind of transaction, and the bank’s wording here matches none you’ve confirmed. Choose a category."
+        case .largeDeposit:
+            return "Too large a deposit to file as spending without asking. Choose a category."
+        case .merchant, nil: break
+        }
         guard let match = CategoryGuess.explanation(for: transaction, rules: reading.rules, categories: reading.categories, skipping: reading.skipping)
         else {
             return transaction.category == nil
@@ -190,7 +202,11 @@ struct ReviewDetails: View {
                     categories: trade ? [] : Set(rules.all.values).union(kinds.keys).union(schedule.categories).union(history.compactMap(\.category)),
                     kinds: kinds,
                     plan: schedule.plan(for: Month(transaction.day)),
-                    matchedTransfer: matched, skipping: trade ? [] : transferCategories)
+                    matchedTransfer: matched, skipping: trade ? [] : transferCategories,
+                    wordings: trade
+                        ? nil
+                        : MerchantWordings(
+                            for: [transaction], confirmed: confirmed.filter { !investing.contains($0.accountID) }, stored: rules, kinds: kinds))
             }
             let value = try await withTaskCancellationHandler {
                 try await worker.value
@@ -214,4 +230,6 @@ private struct ReviewReading: Sendable {
     let matchedTransfer: Bool
     /// Categories a word in the name can't suggest, as `SyncFiling` guesses.
     let skipping: Set<String>
+    /// This merchant's kinds of transaction; nil on an investing account.
+    let wordings: MerchantWordings?
 }

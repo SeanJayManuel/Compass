@@ -166,7 +166,9 @@ extension CompassStore {
     /// sets the merchant's rule and files the merchant's other uncategorized
     /// transactions the same way. A transfer files only this one: moving
     /// money is about the occasion, not the merchant, so one Venmo cash-out
-    /// never makes every Venmo charge a transfer. Not `always` files only this
+    /// never makes every Venmo charge a transfer. A merchant whose kinds of
+    /// transaction go to different categories (pay, lunch, an order) gets a
+    /// rule for this kind only (`MerchantWordings`). Not `always` files only this
     /// one too, and it teaches nothing. `leaving` are ones already decided,
     /// whose own choice stands. Returns whether the merchant's rule was set.
     @discardableResult
@@ -186,15 +188,22 @@ extension CompassStore {
         }
         // Money in and money out from one merchant have rules of their own.
         let key = CategoryRules.key(for: transaction)
-        var rule = FetchDescriptor<CategoryRuleRecord>(predicate: #Predicate { $0.merchantKey == key })
+        let apart = try keepsApart(transaction, as: category)
+        let ruleKey = apart ? MerchantWordings.key(for: transaction) : key
+        var rule = FetchDescriptor<CategoryRuleRecord>(predicate: #Predicate { $0.merchantKey == ruleKey })
         rule.fetchLimit = 1
         if let record = try context.fetch(rule).first {
             record.category = category
         } else {
-            context.insert(CategoryRuleRecord(merchantKey: key, category: category))
+            context.insert(CategoryRuleRecord(merchantKey: ruleKey, category: category))
         }
+        // The newer choice for the whole merchant replaces this kind's own.
+        if !apart { try setRule(MerchantWordings.key(for: transaction), to: nil) }
         // Its other unconfirmed charges were guessed the same way, so they
-        // follow too, still waiting in review.
+        // follow too, still waiting in review. Money in follows only when the
+        // bank words it the same: a refund isn't pay.
+        let own = MerchantWordings.wording(transaction.statement)
+        let wording = !own.isEmpty && (apart || transaction.amount > 0) ? own : nil
         let open = try context.fetch(
             FetchDescriptor<TransactionRecord>(
                 predicate: #Predicate {
@@ -206,6 +215,8 @@ extension CompassStore {
         where record.id == id
             || !leaving.contains(record.id) && investing.contains(record.accountID) == trade
                 && CategoryRules.key(merchant: record.merchant, incoming: record.amount > 0) == key
+                && (wording == nil || MerchantWordings.wording(record.statement) == wording)
+                && !(kind == .spending && record.amount > MerchantWordings.largestRefund)
         {
             record.refile(category)
             if record.id == id {
@@ -215,6 +226,27 @@ extension CompassStore {
         }
         try context.save()
         return true
+    }
+
+    /// Whether "always" for this transaction covers only its kind.
+    private func keepsApart(_ transaction: Transaction, as category: String) throws -> Bool {
+        let investing = try investingAccounts()
+        guard !investing.contains(transaction.accountID) else { return false }
+        // Only its own merchant's, each name keyed once.
+        let key = CategoryRules.key(for: transaction)
+        var keys: [String: String] = [:]
+        func isSame(_ record: TransactionRecord) -> Bool {
+            guard (record.amount > 0) == (transaction.amount > 0), !investing.contains(record.accountID) else { return false }
+            let merchant = record.merchant
+            let found = keys[merchant] ?? CategoryRules.key(merchant: merchant, incoming: transaction.amount > 0)
+            keys[merchant] = found
+            return found == key
+        }
+        let confirmed = try context.fetch(
+            FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.category != nil && $0.reviewPending != true && $0.ruleExempt != true }))
+        return MerchantWordings(
+            for: [transaction], confirmed: confirmed.filter(isSame).map(\.transaction), stored: try rules(), kinds: try kinds()
+        ).keepsApart(transaction, as: category)
     }
 
     /// A category name as typed, matched to one already in use when only the
@@ -349,34 +381,39 @@ extension CompassStore {
     /// The same merchant's other transactions filed under `category`, such as
     /// last months' Anthropic charges still in Miscellaneous after this
     /// month's was moved.
-    func sameMerchant(as transaction: Transaction, in category: String, leaving: Set<UUID> = []) throws -> Int {
-        try records(sameMerchantAs: transaction, in: category).count { !leaving.contains($0.id) }
+    func sameMerchant(as transaction: Transaction, in category: String, to new: String, leaving: Set<UUID> = []) throws -> Int {
+        try records(sameMerchantAs: transaction, in: category, to: new).count { !leaving.contains($0.id) }
     }
 
     /// Moves the same merchant's other transactions from `old` to `new`.
     /// Returns how many moved.
     @discardableResult
     func refileSameMerchant(as transaction: Transaction, from old: String, to new: String, leaving: Set<UUID> = []) throws -> Int {
-        let records = try records(sameMerchantAs: transaction, in: old).filter { !leaving.contains($0.id) }
+        let records = try records(sameMerchantAs: transaction, in: old, to: new).filter { !leaving.contains($0.id) }
         for record in records { record.refile(new) }
         try context.save()
         return records.count
     }
 
-    private func records(sameMerchantAs transaction: Transaction, in category: String) throws -> [TransactionRecord] {
+    private func records(sameMerchantAs transaction: Transaction, in category: String, to new: String) throws -> [TransactionRecord] {
         let name: String? = category
         let id = transaction.id
         guard !Merchant.key(transaction.merchant).isEmpty else { return [] }
         let investing = try investingAccounts()
         let trade = investing.contains(transaction.accountID)
-        // The same direction only: refiling a paycheck never moves lunches.
+        // The same direction and kind only: refiling a paycheck never moves
+        // lunches, nor an order the lunches.
+        let apart = try rules().all[MerchantWordings.key(for: transaction)] == new
+        let own = MerchantWordings.wording(transaction.statement)
+        let wording = !own.isEmpty && (apart || transaction.amount > 0) ? own : nil
         let key = CategoryRules.key(for: transaction)
         var descriptor = FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.category == name && $0.id != id })
-        descriptor.propertiesToFetch = [\.id, \.accountID, \.merchant, \.category, \.amount, \.splitsData, \.ruleExempt]
+        descriptor.propertiesToFetch = [\.id, \.accountID, \.merchant, \.statement, \.category, \.amount, \.splitsData, \.ruleExempt]
         // A split stays as it was made, and so does one filed as "just this one".
         return try context.fetch(descriptor).filter {
             $0.splitsData == nil && $0.ruleExempt != true && investing.contains($0.accountID) == trade
                 && CategoryRules.key(merchant: $0.merchant, incoming: $0.amount > 0) == key
+                && (wording == nil || MerchantWordings.wording($0.statement) == wording)
         }
     }
 

@@ -34,6 +34,20 @@ public enum SyncFiling {
         let everyday = learned(stored, from: confirmed, transfers: transfers, investing: investing, onInvesting: false)
         let trading = learned(stored, from: confirmed, transfers: transfers, investing: investing, onInvesting: true)
         func rules(for transaction: Transaction) -> CategoryRules { investing.contains(transaction.accountID) ? trading : everyday }
+        // Pay, a cafe and a store can share a merchant's name on everyday accounts.
+        let wordings = MerchantWordings(
+            for: transactions.filter { ($0.category == nil || waiting.contains($0.id)) && !investing.contains($0.accountID) },
+            confirmed: confirmed.filter { !investing.contains($0.accountID) }, stored: stored, kinds: kinds)
+        /// Its rule's category, and whether it may be guessed at without one.
+        func ruling(_ transaction: Transaction) -> (category: String?, mayGuess: Bool) {
+            let rule = rules(for: transaction).category(for: transaction.merchant, incoming: transaction.amount > 0)
+            guard !investing.contains(transaction.accountID) else { return (rule, true) }
+            return switch wordings.answer(for: transaction, rule: rule) {
+            case .file(let category): (category, true)
+            case .merchant: (rule, true)
+            case .unfamiliar, .largeDeposit: (nil, false)
+            }
+        }
         func isSpending(_ category: String) -> Bool { (kinds[category] ?? CategoryKind.guess(category)) == .spending }
 
         // Read well before `since`, so a side already filed there meets its
@@ -52,7 +66,8 @@ public enum SyncFiling {
         certain += TransferMatch.match((filed + open).filter { sides.contains($0.id) && !used.contains($0.id) }, used: &used)
         let certainIDs = Set(certain.flatMap { [$0.outgoing, $0.incoming] })
         // A bill with a spending rule may only cost what a payment came to.
-        let bills = Set(recent.filter { $0.amount < 0 && rules(for: $0).category(for: $0.merchant).map(isSpending) ?? false }.map(\.id))
+        let bills = Set(
+            recent.filter { $0.amount < 0 && (ruling($0).category ?? rules(for: $0).category(for: $0.merchant)).map(isSpending) ?? false }.map(\.id))
         let asked = Set(certain.filter { bills.contains($0.outgoing) }.flatMap { [$0.outgoing, $0.incoming] })
         for transaction in recent where certainIDs.contains(transaction.id) && transaction.day.ordinal >= fileFrom {
             guard transaction.category == nil || waiting.contains(transaction.id) else { continue }
@@ -61,9 +76,9 @@ public enum SyncFiling {
                 needsReview: asked.contains(transaction.id))
         }
 
-        // 2. The merchant's own rule.
+        // 2. The merchant's own rule, or its rule for this kind of transaction.
         for transaction in transactions where transaction.category == nil && filings[transaction.id] == nil {
-            guard let category = rules(for: transaction).category(for: transaction.merchant, incoming: transaction.amount > 0) else { continue }
+            guard let category = ruling(transaction).category else { continue }
             // A payment onto a card isn't a refund, whatever was picked once.
             if transaction.amount > 0, TransferMatch.suggestsTransfer(transaction),
                 isSpending(category)
@@ -89,10 +104,11 @@ public enum SyncFiling {
         // 4. A guess, except for what Review asks about as a one-sided transfer.
         for transaction in transactions where transaction.category == nil && filings[transaction.id] == nil {
             let trade = investing.contains(transaction.accountID)
-            guard !TransferMatch.suggestsTransfer(transaction),
+            guard !TransferMatch.suggestsTransfer(transaction), ruling(transaction).mayGuess,
                 // No common words for a trade: Shell there is a stock.
                 let guess = CategoryGuess.category(
-                    for: transaction, rules: rules(for: transaction), categories: trade ? [] : categories, skipping: trade ? [] : transfers)
+                    for: transaction, rules: rules(for: transaction), categories: trade ? [] : categories, skipping: trade ? [] : transfers),
+                trade || !wordings.isTooLarge(transaction, for: guess)
             else { continue }
             filings[transaction.id] = Filing(category: guess, needsReview: true)
         }

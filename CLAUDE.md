@@ -24,7 +24,7 @@ A personal, local-first Mac app for net worth, accounts, goals, spending and a L
   - Imports: `MonarchBalanceImport`, `MonarchTransactionImport`, `CSV`, `Backup`
   - Goals: `Goal`, `GoalProgress`, `GoalAttention`, `GoalLifecycle`, `GoalFunding`
   - Pay: `Pay`
-  - Spending: `Transaction`, `Spending`, `Splits`, `FlexBudget`, `BudgetSchedule`, `CategoryRules`, `CategoryGuess`, `TransactionSearch`, `QuickSearch` (⌘K), `MerchantDomain` (logos), `PendingDecisions` (Review's undo)
+  - Spending: `Transaction`, `Spending`, `Splits`, `FlexBudget`, `BudgetSchedule`, `CategoryRules`, `MerchantWordings`, `CategoryGuess`, `TransactionSearch`, `QuickSearch` (⌘K), `MerchantDomain` (logos), `PendingDecisions` (Review's undo)
   - Life: `LifeGoals`, `Habits`, `HabitTrends`, `HabitReminderLink`, `WeeklyReview`, `ReminderAgenda`, `ReminderListNames`, `ReminderRepeat`, `CalendarWeek`, `FreeTime`, `Playbook`, `PlaybookPurchases`, `PlaybookReminderLink`
   - Notes: `Notes`
   - Other: `StoreGuard`, `LockPolicy`, `ClaudeChanges`, `ClaudeUpkeep` and `EventCalendars` (what Claude may change, which calendar, and undo), `SyntheticData`

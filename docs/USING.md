@@ -42,10 +42,10 @@ Settings opens in the main canvas from the sidebar Settings row or ⌘,. The top
 
 1. Imported Monarch transactions keep Monarch's category.
 2. Compass learns one rule per merchant, separately for money out and money in. Your lunches at a store and a paycheck from the same company never share a category. A merchant's rule is the category it was filed under most often. Capitals, punctuation and store numbers are ignored, so "TRADER JOE'S #552" and "Trader Joes 118" are the same merchant.
-3. After each sync, transfers between your accounts are matched first (5). New transactions from a merchant with a rule are then filed by it, and the rest get a guess. Only filings you've confirmed teach Compass. In an investing account, store and paycheck rules don't apply.
+3. After each sync, transfers between your accounts are matched first (5). New transactions from a merchant with a rule are then filed by it, and the rest get a guess. Only filings you've confirmed teach Compass. In an investing account, store and paycheck rules don't apply. When one merchant covers several kinds of transaction (your pay, lunch at its cafe, an online order), the bank's wording tells them apart and each keeps its own category; wording Compass hasn't seen from that merchant is left for you, and so is a deposit over $1,000 that would count as spending.
 4. When the same purchase arrives from Monarch and from SimpleFIN, one copy is kept.
 5. Money out of one of your accounts and the same amount into another within three business days is filed as a Transfer, so it counts as neither spending nor income. When the bank words both sides like a transfer, it skips Review; otherwise it waits there. Bank wording that reads like a transfer to an account Compass can't see ("AUTOPAY", "ONLINE TRANSFER TO SAV") is only suggested, and you confirm each one.
-6. Anything left shows "Choose a category" in amber. Filing one by hand as "Always" sets that merchant's rule, and Compass offers to move the merchant's earlier charges too; "Just this one" changes nothing else.
+6. Anything left shows "Choose a category" in amber. Filing one by hand as "Always" sets that merchant's rule (or, when its kinds of transaction go to different categories, just this kind's), and Compass offers to move the merchant's earlier charges too; "Just this one" changes nothing else.
 
 Category kinds (spending, income or transfer) are guessed from the name and can be changed. "Paychecks", "Salary" and "Interest" are income. "Credit Card Payment", "Brokerage" and "Savings" are transfers.
 

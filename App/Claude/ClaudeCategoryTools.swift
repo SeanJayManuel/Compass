@@ -23,7 +23,7 @@ extension ClaudeTools {
         return [
             tool(
                 "set_merchant_rule",
-                "Always file a merchant's transactions in one direction under a category, like Blue Bottle as Coffee. Optionally refiles its past transactions that way too (ones filed as transfers stay).",
+                "Always file a merchant's transactions in one direction under a category, like Blue Bottle as Coffee. Optionally refiles its past transactions that way too (ones filed as transfers stay). Where a merchant's kinds of transaction go to different categories (pay, a cafe, an order), each kind known by its bank wording keeps its own; delete that kind's rule (merchant_rules gives its wording) to let it go.",
                 [
                     "merchant": text("The merchant's name, as transactions show it."), "category": text("A category Compass already has."),
                     "direction": direction, "refile_past": ["type": "boolean", "description": "Also refile its past transactions. Default false."]
@@ -32,7 +32,10 @@ extension ClaudeTools {
             tool(
                 "delete_merchant_rule",
                 "Delete a merchant rule. The merchant then learns from how its transactions were filed, so new ones may still take that category.",
-                ["merchant": text("The merchant's name or its key (from merchant_rules)."), "direction": direction],
+                [
+                    "merchant": text("The merchant's name or its key (from merchant_rules)."), "direction": direction,
+                    "wording": text("For a rule that covers one kind of its transactions: the wording merchant_rules gives.")
+                ],
                 required: ["merchant"], changes: true, run: { args in try self.deleteMerchantRule(args) }),
             tool(
                 "create_category", "Add a category, before any transaction is filed under it.",
@@ -84,10 +87,17 @@ extension ClaudeTools {
     func merchantRules(_ args: Arguments) throws -> [String: Any] {
         let filter = args.string("merchant").map { Merchant.key($0) }
         let rows = try store.rules().all
-            .filter { key, _ in filter.map { key.contains($0) } ?? true }
+            .filter { key, _ in filter.map { (MerchantWordings.parts(ofKey: key)?.merchant ?? key).contains($0) } ?? true }
             .sorted { $0.key.trimmingCharacters(in: ["+"]) < $1.key.trimmingCharacters(in: ["+"]) }
             .map { key, category -> [String: Any] in
-                ["merchant": key.hasPrefix("+") ? String(key.dropFirst()) : key, "direction": key.hasPrefix("+") ? "in" : "out", "category": category]
+                let kind = MerchantWordings.parts(ofKey: key)
+                let name = kind?.merchant ?? key
+                var row = [
+                    "merchant": name.hasPrefix("+") ? String(name.dropFirst()) : name, "direction": name.hasPrefix("+") ? "in" : "out",
+                    "category": category
+                ]
+                row["wording"] = kind?.wording
+                return row
             }
         var answer: [String: Any] = ["rules": Array(rows.prefix(300)), "count": rows.count]
         if rows.count > 300 { answer["note"] = "The first 300; give merchant to narrow it." }
@@ -125,12 +135,13 @@ extension ClaudeTools {
     private func deleteMerchantRule(_ args: Arguments) throws -> [String: Any] {
         let merchant = try args.required("merchant")
         let incoming = try args.choice("direction", in: ["out", "in"]) == "in"
-        let key = CategoryRules.key(merchant: merchant, incoming: incoming)
+        let key = CategoryRules.key(merchant: merchant, incoming: incoming) + (args.string("wording").map { "|" + $0 } ?? "")
+        let kind = args.string("wording").map { " worded “\($0)”" } ?? ""
         guard let category = try store.rules().all[key] else {
-            throw Problem("\(merchant) has no money-\(incoming ? "in" : "out") rule; merchant_rules lists them.")
+            throw Problem("\(merchant)\(kind) has no money-\(incoming ? "in" : "out") rule; merchant_rules lists them.")
         }
         try store.setRule(key, to: nil)
-        let summary = "Deleted the rule filing \(merchant) as \(category)"
+        let summary = "Deleted the rule filing \(merchant)\(kind) as \(category)"
         try log("delete_merchant_rule", summary, .ruleDeleted(key: key, category: category))
         return ["deleted": summary, "note": "\(merchant) now learns from how its transactions were filed, so new ones may still be guessed as \(category)."]
     }
