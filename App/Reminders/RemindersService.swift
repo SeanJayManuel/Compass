@@ -383,7 +383,9 @@ final class RemindersService {
             withCompletionDateStarting: day.startDate(in: .current),
             ending: nil, calendars: calendars)
         return await withCheckedContinuation { continuation in
-            store.fetchReminders(matching: predicate) { found in
+            // EventKit calls back on its own queue. Without @Sendable the sort's
+            // closure is main-actor code, and Swift stops the app when it runs there.
+            store.fetchReminders(matching: predicate) { @Sendable found in
                 continuation.resume(returning: (found ?? []).compactMap(Self.completed).sorted { $0.day > $1.day })
             }
         }
