@@ -37,12 +37,10 @@
                 if parts.count == 2 { size = CGSize(width: parts[0], height: parts[1]) }
             }
             var screens = Navigator.order
-            var menuBar = true
             var lockScreen = true
             if let screensFlag = arguments.firstIndex(of: "--snapshot-screens"), arguments.indices.contains(screensFlag + 1) {
                 let names = Set(arguments[screensFlag + 1].split(separator: ",").map(String.init))
                 screens = screens.filter { names.contains(name(of: $0)) }
-                menuBar = names.contains("menubar")
                 lockScreen = names.contains("lock")
             }
             applyDefaults(value(after: "--snapshot-defaults") ?? "")
@@ -91,7 +89,6 @@
                         .environment(calendar)
                         .environment(claude)
                         .environment(ticker)
-                        .environment(MenuBarSetting())
                         .modelContainer(container)
                         .tint(Palette.needle)
                         .accentColor(Palette.needle)
@@ -100,24 +97,6 @@
                     await render(
                         view, size: size, scheme: scheme,
                         to: folder.appending(path: "\(name(of: screen))-\(appearanceName)\(suffix).png"))
-                }
-                // The menu bar panel's content, without its lock gate (this run's AppLock is locked).
-                if menuBar {
-                    let panelSize = CGSize(width: 380 * TextSize.current.scale, height: 1500)
-                    let panel = TodayView()
-                        .environment(pay)
-                        .environment(Navigator())
-                        .environment(reminders)
-                        .environment(ticker)
-                        .modelContainer(container)
-                        .tint(Palette.needle)
-                        .accentColor(Palette.needle)
-                        .preferredColorScheme(scheme)
-                        .frame(width: panelSize.width, height: panelSize.height, alignment: .top)
-                        .background(Palette.canvas)
-                    await render(
-                        panel, size: panelSize, scheme: scheme,
-                        to: folder.appending(path: "menubar-\(appearanceName)\(suffix).png"))
                 }
                 if lockScreen {
                     let locked = LockView().environment(lock)
@@ -140,7 +119,6 @@
                         .environment(reminders)
                         .environment(calendar)
                         .environment(claude)
-                        .environment(MenuBarSetting())
                         .modelContainer(container)
                         .id(TextSize.current)
                         .tint(Palette.needle)
@@ -151,7 +129,7 @@
                         page, size: settingsSize, scheme: scheme,
                         to: folder.appending(path: "settings-\(tab.rawValue)-\(appearanceName)\(suffix).png"))
                 }
-                finish("wrote \(screens.count + SettingsTab.allCases.count + (menuBar ? 1 : 0) + (lockScreen ? 1 : 0)) images to \(folder.path)", status: 0)
+                finish("wrote \(screens.count + SettingsTab.allCases.count + (lockScreen ? 1 : 0)) images to \(folder.path)", status: 0)
             }
         }
 

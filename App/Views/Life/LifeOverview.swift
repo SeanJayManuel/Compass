@@ -42,7 +42,7 @@ struct LifeOverview: View {
                     today: today, habits: habits,
                     update: { try? CompassStore(context: context).save($0) },
                     toggle: { ticker.toggle($0, on: $1, today: today, context: context) },
-                    edit: { editingHabit = $0 }, strip: true)
+                    edit: { editingHabit = $0 })
                 if twoColumns {
                     HStack(alignment: .top, spacing: Spacing.m) {
                         habitsCard
@@ -78,50 +78,31 @@ struct LifeOverview: View {
     private func carryOver() { ticker.carryOver(context: context) }
 }
 
-/// Every habit with this week's days to tick. Its trends are on the Habits screen.
-struct HabitsGlance: View {
+/// Every habit with its last two weeks of days and today's tick. Its trends
+/// are on the Habits screen.
+private struct HabitsGlance: View {
     let today: Day
     let habits: [Habit]
     let update: (Habit) -> Void
     /// Ticks or unticks a day; a linked reminder may tick off with it.
     let toggle: (Habit, Day) -> Void
     let edit: (Habit) -> Void
-    /// After its link picks Habits: the menu bar panel opens the window.
-    var opened: () -> Void = {}
-    /// The Life overview's rows, as the draft: two weeks of days and today's
-    /// tick. The menu bar keeps this week's day buttons.
-    var strip = false
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if strip {
-                GlanceHeader(title: "Habits", link: "Last 2 weeks") {
-                    navigator.screen = .habits; opened()
-                }
+            GlanceHeader(title: "Habits", link: "Last 2 weeks") { navigator.screen = .habits }
                 .padding(.bottom, Spacing.xs)
-            } else {
-                GlanceHeader(title: "Habits", link: "Habits") {
-                    navigator.screen = .habits; opened()
-                }
-                .padding(.bottom, Spacing.xs)
-            }
             if habits.isEmpty {
                 RemindersNote("Each daily reminder becomes a habit here. Add one of your own, like running three times a week, with New Habit.")
             }
             ForEach(habits) { habit in
                 Rule()
-                if strip {
-                    HabitStripRow(habit: habit, today: today, update: update, toggle: toggle, edit: edit)
-                } else {
-                    HabitRow(habit: habit, today: today, update: update, toggle: toggle, edit: edit)
-                }
+                HabitStripRow(habit: habit, today: today, update: update, toggle: toggle, edit: edit)
             }
         }
-        // A half-width card: each habit's days take their own line.
-        .environment(\.rowDensity, .compact)
-        .frame(maxWidth: .infinity, maxHeight: strip ? .infinity : nil, alignment: .topLeading)
-        .card(padding: strip ? Spacing.m : Spacing.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card(padding: Spacing.m)
     }
 }
 

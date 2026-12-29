@@ -89,7 +89,7 @@ Read [PERFORMANCE.md](PERFORMANCE.md) before adding interactions or motion. Its 
 
 Keep the range on Money, month/view on Spending, New goal on Goals, New habit on Life, and Add on Playbook/Notes in the top bar. Spending's Edit budget, Fill in from history and Categories share ⋯ with the money actions. At narrow widths search becomes an icon on every screen; money actions are grouped in ⋯ at all widths. Local filters, card headings and figures stay in the canvas. Screens do not repeat their screen title. Review's selected/all confirmation sits in the top bar; its waiting count and keyboard hint stay above the queue.
 
-Settings is a canvas screen, reached through the sidebar's Settings row, the ⌘, shortcut or ⓘ. Its native segmented selector becomes a menu when it does not fit. The menu bar panel and lock screen remain separate surfaces using the same tokens.
+Settings is a canvas screen, reached through the sidebar's Settings row, the ⌘, shortcut or ⓘ. Its native segmented selector becomes a menu when it does not fit. The lock screen is a separate surface using the same tokens.
 
 ## The current theme (swappable)
 
@@ -146,7 +146,7 @@ When unsure which row a change is, use the bigger one. Steps 2–4 apply at ever
 
 ### 1. Render the matrix
 
-Build Debug, then render into a new folder so it can be compared with the last one. This is the full matrix; for one screen add `--snapshot-screens money` (or the screen's name: `money`, `spending`, `transactions`, `goals`, `review`, `life`, `habits`, `playbook`, `notes`, `settings`, `menubar`, `lock`) to each line and drop the lines you don't need:
+Build Debug, then render into a new folder so it can be compared with the last one. This is the full matrix; for one screen add `--snapshot-screens money` (or the screen's name: `money`, `spending`, `transactions`, `goals`, `review`, `life`, `habits`, `playbook`, `notes`, `settings`, `lock`) to each line and drop the lines you don't need:
 
 ```bash
 APP="build/debug.noindex/Build/Products/Debug/Compass Dev.app/Contents/MacOS/Compass Dev"
@@ -158,7 +158,7 @@ for a in light dark; do
 done
 ```
 
-A full run writes 18 images per configuration: ten canvas screens, six explicit Settings tabs, menu bar content and the lock screen. Each Settings tab always renders, even with `--snapshot-screens`; `settings` also captures the saved tab. Snapshot defaults affect only that run. Run launches sequentially because they share the demo store.
+A full run writes 17 images per configuration: ten canvas screens, six explicit Settings tabs and the lock screen. Each Settings tab always renders, even with `--snapshot-screens`; `settings` also captures the saved tab. Snapshot defaults affect only that run. Run launches sequentially because they share the demo store.
 
 Cover the states the change affects as well as the initial screen:
 
@@ -171,7 +171,6 @@ Cover the states the change affects as well as the initial screen:
 | Goals | `--open-goal "Emergency fund"`; check the wide list/detail and narrow page |
 | Transactions | `--open-transaction "<demo merchant>"`; include a split charge and `--snapshot-defaults transactions.summary=true` at narrow widths |
 | Life, Playbook, Notes, long forms | `--snapshot-size 1280x2400` to inspect content below the initial scroll position |
-| Menu bar | `--snapshot-screens menubar --snapshot-defaults textSize=small`, as well as Standard and Larger |
 | Settings | All six tab images; use `--snapshot-defaults guide.topic=life` (or the affected topic) for How it works |
 
 If top-bar controls change, also check 720 pt with Larger text. Use only demo names in these commands.
@@ -204,7 +203,7 @@ Snapshots draw unlocked content directly and the lock screen separately. They ve
 For a change that touches them, read the code against the principles. Then check the relevant interactions in the sandbox, or explicitly leave them for the maintainer in the handoff:
 
 - Frame/search: sidebar folding and arrow keys; ⌘K, results, Return and Esc; screen controls still reachable at the minimum window size.
-- Settings/lock: sidebar Settings, ⓘ and the ⌘, shortcut (including while search is open); all tabs; closing/reopening the main window; locked main/menu bar surfaces reveal no private content. Snapshots alone do not prove this.
+- Settings/lock: sidebar Settings, ⓘ and the ⌘, shortcut (including while search is open); all tabs; closing/reopening the main window; the locked window reveals no private content. Snapshots alone do not prove this.
 - Editing: top-bar Add/New commands and existing editors; transaction details saving on selection/navigation; goal selection, milestones and reward photos.
 - Review: individual/batch decisions, five-second Undo, saving when leaving or quitting, and visible save errors. Click a row or tab to the list, then test ↑↓, Space on a categorized new row, Return and Esc. Category menus, the sidebar and global search must keep their own keys; top-bar confirmation must reflect the selected rows.
 - Live services and accessibility: actual Reminders/Calendar changes, Hide Amounts on figures/charts/details, VoiceOver labels; Reduce Motion and Increase Contrast when motion or borders changed. Check 1x rendering for changed rules or small marks (DEVELOPING).

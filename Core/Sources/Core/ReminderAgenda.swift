@@ -164,25 +164,6 @@ public struct ReminderAgenda: Hashable, Sendable {
         livingList.sort(by: byDue)
     }
 
-    /// What's overdue or due today, from every section, by when: the menu bar panel's Today.
-    public func today(_ day: Day) -> [Reminder] {
-        var seen = Set<String>()
-        return (thisWeek + everyDay + admin + quarter + comingUp + livingList)
-            .filter { reminder in reminder.due.map { $0.day <= day } ?? false }
-            .filter { seen.insert($0.id).inserted }
-            .sorted { a, b in
-                a.due != b.due ? a.due! < b.due! : a.title.localizedStandardCompare(b.title) == .orderedAscending
-            }
-    }
-
-    /// The rest of this week's to-dos, after `today(_:)`: This Week's
-    /// undated ones and anything due later this week.
-    public func laterThisWeek(_ day: Day) -> Int {
-        let weekEnd = Week(day).end
-        return thisWeek.count { reminder in reminder.due.map { $0.day > day } ?? true }
-            + (admin + quarter).count { reminder in reminder.due.map { $0.day > day && $0.day <= weekEnd } ?? false }
-    }
-
     /// The title without a leading copy of its list's name, so "Living List:
     /// Learn French" reads "Learn French" under Living list.
     public static func shortTitle(_ title: String, list: String) -> String {

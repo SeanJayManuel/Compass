@@ -18,7 +18,6 @@ struct CompassApp: App {
     @State private var calendar: CalendarService
     @State private var claude: ClaudeEndpoint
     @State private var ticker: HabitTicker
-    @State private var menuBar = MenuBarSetting()
     private let playbookReminders: PlaybookReminders
 
     init() {
@@ -83,7 +82,6 @@ struct CompassApp: App {
                 .environment(reminders)
                 .environment(calendar)
                 .environment(ticker)
-                .environment(menuBar)
                 .environment(claude)
                 .frame(minWidth: 720, minHeight: 520)
         }
@@ -105,32 +103,12 @@ struct CompassApp: App {
             LockCommands(lock: lock)
             NetWorthViewCommands()
         }
-
-        // Today, habits and what's left to spend, a click away. While it's on,
-        // closing the window leaves Compass running (and locked).
-        MenuBarExtra(isInserted: $menuBar.shown) {
-            TodayPanel()
-                .environment(lock)
-                .environment(sync)
-                .environment(pay)
-                .environment(navigator)
-                .environment(reminders)
-                .environment(ticker)
-                .modelContainer(container)
-                .compassLook()
-        } label: {
-            Image(systemName: "location.north.circle")
-                .accessibilityLabel("Compass")
-        }
-        .menuBarExtraStyle(.window)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Closing the window quits, as before, unless the menu bar panel is on.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !(UserDefaults.standard.object(forKey: MenuBarSetting.key) as? Bool ?? true)
-    }
+    /// Closing the window leaves Compass running (and locked), so Claude can still reach it.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 /// How this launch began.

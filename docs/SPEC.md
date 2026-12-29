@@ -27,7 +27,7 @@ The Workbench frame has a folding sidebar, global search (⌘K), screen controls
 | Notes | Short standing rules and reasons grouped by topic. Full bodies, editing and deletion; refer to figures elsewhere instead of copying them |
 | Settings | Profile, Appearance, Pay, How it works, Security and Data in the main canvas, behind the same lock. ⌘, opens Settings; ⓘ opens the guide for the current screen |
 
-The menu bar panel shows today's reminders, flexible amount left and habits. It reveals no content while locked. With the menu bar enabled, closing the window keeps Compass running; modes that lock also lock on close.
+Closing the window keeps Compass running; modes that lock also lock on close.
 
 ## Money and data rules
 

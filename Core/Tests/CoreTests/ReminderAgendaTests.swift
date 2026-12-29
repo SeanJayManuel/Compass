@@ -241,23 +241,4 @@ import Testing
         #expect(ReminderMeasure.suggestedTarget(in: "Emergency fund 15K") == nil)
         #expect(ReminderMeasure.suggestedTarget(in: "Gym 4x/week") == nil)
     }
-
-    @Test func todayHoldsWhatsOverdueOrDueTodayFromEverySectionByWhenAndTheRestOfTheWeekIsCounted() {
-        let agenda = ReminderAgenda(
-            reminders: [
-                reminder("Call the bank", "week", due: day(10, 23), at: 14 * 60),
-                reminder("Renew passport", "admin", due: day(10, 20)),
-                reminder("Book flights", "quarter", due: day(10, 23)),
-                reminder("Take supplements", due: day(10, 23), daily: true),
-                reminder("Water plants", "week", due: day(10, 24)),
-                reminder("Clean the garage", "week"),
-                reminder("Pay parking ticket", "admin"),
-                reminder("Mail the forms", "admin", due: day(10, 24)),
-                reminder("Plan the trip", "long", due: day(12, 1))
-            ], lists: lists, today: today)
-
-        #expect(agenda.today(today).map(\.title) == ["Renew passport", "Book flights", "Take supplements", "Call the bank"])
-        // Later this week, dated or on This Week; not Admin's undated ones or what's due after Saturday.
-        #expect(agenda.laterThisWeek(today) == 3)
-    }
 }

@@ -36,7 +36,6 @@ A personal, local-first Mac app for net worth, accounts, goals, spending and a L
   - `Views/NetWorth/` — `NetWorthView` and its charts. `Views/Accounts/` — `AccountsBreakdown` (expandable class rows) and history panels. `Views/Goals/` — `GoalList`, `GoalDetailView`, `GoalHistoryChart`, `GoalReading`
   - `Views/Spending/` — budget sheet (`BudgetSheetView` and a file per part) and editor, categories, `MonthTransactions`, `SpendingOverTime`, `CategoryCharges`
   - `Views/Life/` — `LifeOverview`, `WeekBand` (This week), `RemindersGlance` (To do), `HabitViews`, `HabitTicker`, `HabitsView`, `PlaybookView` and `PlaybookEditor`, `VisionEditor`
-  - `Views/MenuBar/` — `TodayPanel`
   - `Views/Settings/` — one file per tab (Appearance, Profile, Pay, Security, Data, `HowItWorksSettings`), `Guide` (How it works) and `BackupWriter`
   - `Debug/` — `DebugSupport`, `SelfCheck`, `Snapshots`, `Perf` (debug builds only)
 - **`App/Fonts/`** — Geist, Spectral, Geist Serif and Public Sans (OFL; see `THIRD_PARTY.md`).

@@ -30,8 +30,8 @@ struct RootView: View {
             }
         }
         .compassLook()
-        // Closing the window doesn't quit while the menu bar panel is on.
         .saveFailureAlert()
+        // Closing the window doesn't quit.
         .onDisappear { lock.windowClosed() }
         .onChange(of: "\(accentSignature)-\(mark.rawValue)-\(iconColor.rawValue)", initial: true) { _, _ in
             IconArt.applyToDock(accent: NSColor(hex: IconColor.current.fill))
@@ -53,7 +53,7 @@ struct RootView: View {
     }
 }
 
-/// Appearance, text size and typefaces, accent: for the window and the menu bar panel.
+/// Appearance, text size and typefaces, accent.
 private struct CompassLook: ViewModifier {
     @AppStorage(Appearance.key) private var appearance = Appearance.system
     @AppStorage(TextSize.key) private var textSize = TextSize.standard

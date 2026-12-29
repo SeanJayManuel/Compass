@@ -2,8 +2,8 @@ import Core
 import SwiftData
 import SwiftUI
 
-/// Ticks and unticks habits' days for the Life overview and the menu bar
-/// panel, and carries ticks made in Reminders over. Ticking today ticks off its linked reminder after a moment, if it's
+/// Ticks and unticks habits' days for Life's screens,
+/// and carries ticks made in Reminders over. Ticking today ticks off its linked reminder after a moment, if it's
 /// still to do then; unticking before that leaves Reminders alone. One for
 /// the app, so a tick in one place and an untick in the other cancel.
 @MainActor @Observable final class HabitTicker {

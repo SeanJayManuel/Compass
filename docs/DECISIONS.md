@@ -47,7 +47,7 @@ The project's current decisions, consolidated Nov 10, 2026. These win where [SPE
 
 ## Lock, storage and Claude
 
-- **Three lock modes** (Oct 27): Off; When it opens (default); After sleep or idle. Touch ID or Mac-password unlock; Lock Now (⌘L) in modes that lock. The menu bar panel (Nov 2: "I don't have a notch") shows today's reminders, flexible left and habits; closing its main window keeps Compass running and locks in modes that lock. No figures in the menu bar icon, no private panel content while locked. Quick capture/global shortcut/fake notch are out.
+- **Three lock modes** (Oct 27): Off; When it opens (default); After sleep or idle. Touch ID or Mac-password unlock; Lock Now (⌘L) in modes that lock. Closing the window keeps Compass running, so Claude can reach it, and locks in modes that lock; ⌘Q quits. The menu bar panel was removed (Dec 29, 2026: never used). Quick capture/global shortcut/fake notch are out.
 - **How it works** (Nov 2): a Settings tab plus ⓘ for the current screen, "Plain rules + formulas." `Guide.swift` changes when the rules/numbers do. Settings has the same lock gate as other screens.
 - **A failed save says so** (Nov 13, 2026): an edit that can't be saved shows one plain alert ("Compass couldn't save that change") instead of vanishing; background saves are logged. The budget editor stays open with what was typed.
 - **Safe store and backups** (Oct 31): reject unknown models/fields to prevent older builds dropping data; JSON backup daily, two weeks retained. No in-app restore yet. Never launch an arbitrary bundle-ID match; install/relaunch by path.

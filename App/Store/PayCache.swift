@@ -5,7 +5,7 @@ import SwiftData
 
 /// The paychecks that arrived, read once off the main thread and shared by
 /// the screens that plan with them (the Money overview's flexible spending,
-/// the menu bar panel, Spending). Read again only when a save touches
+/// Spending). Read again only when a save touches
 /// transactions or pay settings, so drawing a screen never reads deposits.
 @Observable
 final class PayCache {

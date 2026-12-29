@@ -68,7 +68,7 @@ final class AppLock {
         send(.lockRequested)
     }
 
-    /// The main window closed: Compass stays running for the menu bar panel,
+    /// The main window closed: Compass stays running for Claude,
     /// so it locks as if it had quit.
     func windowClosed() {
         send(.windowClosed)

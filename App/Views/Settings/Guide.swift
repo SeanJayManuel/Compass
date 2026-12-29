@@ -56,10 +56,6 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                     "Your This Quarter list from Reminders. A reminder can follow net worth or a money goal toward a target, with an optional reward unlocked at 100%. The bar doesn't tick off or reopen the reminder: you choose when it's done. Coming up holds the Long Term or Coming Up list's other deadlines.",
                     formula: "Linked progress = current value ÷ target, between 0% and 100%"),
                 GuideEntry(
-                    "Menu bar",
-                    "The menu bar icon opens Today: reminders overdue or due today from every list you show, by when, with how many more are due later this week; this month's flexible amount left, as on Money; and your habits. It shows nothing while Compass is locked. Closing the window keeps Compass running for the icon and locks it in either mode that locks."
-                ),
-                GuideEntry(
                     "Vision and bets",
                     "Your vision in your own words, then this year's bets as separate lines, edited here and kept per year. The Living List underneath comes from Reminders."
                 )

@@ -26,7 +26,7 @@ The Workbench frame keeps a floating sidebar and top bar around the main canvas 
 Settings opens in the main canvas from the sidebar Settings row or ⌘,. The top bar's ⓘ opens How it works for the current screen. All six sections share a native selector, which becomes a menu in narrow windows.
 
 - **Profile:** your name and avatar.
-- **Appearance:** Workbench in light, dark or matching the Mac; heading/text fonts, text size, accent colour, the app icon's mark and colour, and the menu bar panel.
+- **Appearance:** Workbench in light, dark or matching the Mac; heading/text fonts, text size, accent colour, and the app icon's mark and colour. Closing the window leaves Compass running for Claude (locked, if it locks); its Dock icon opens it again and ⌘Q quits.
 - **Pay:** salary, paydays, payroll contributions, bonuses and vests.
 - **How it works:** the meaning of each screen's numbers.
 - **Security:** three lock modes, Hide Amounts (⌘⇧H), Claude access, and the change log with undo.

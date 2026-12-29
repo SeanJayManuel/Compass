@@ -102,7 +102,7 @@ struct SecuritySettings: View {
     private var modeNote: String {
         switch mode {
         case .off: "Compass never asks for Touch ID. Your Mac's login protects it, so lock the Mac when you step away."
-        case .onLaunch: "Touch ID once when Compass opens; it stays unlocked until you quit. Lock Now (⌘L) locks it sooner."
+        case .onLaunch: "Touch ID once when Compass opens; it stays unlocked until you quit or close its window. Lock Now (⌘L) locks it sooner."
         case .afterSleepOrIdle: "Compass also locks on launch, when the Mac sleeps or its screen locks, and on Lock Now (⌘L)."
         }
     }

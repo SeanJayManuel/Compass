@@ -12,7 +12,6 @@ struct AppearanceSettings: View {
     @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @AppStorage(AppMark.key) private var mark = AppMark.current
     @AppStorage(IconColor.key) private var iconColor = IconColor.accent
-    @Environment(MenuBarSetting.self) private var menuBar
     /// The picker's color while it moves; stored a moment after it settles,
     /// so dragging doesn't redraw every screen on every step.
     @State private var draft = Color(nsColor: NSColor(hex: CustomAccent.current.picked))
@@ -36,15 +35,6 @@ struct AppearanceSettings: View {
                 SettingsNote("Text size sets the type on every screen and chart, the sidebar and these settings.")
             } header: {
                 SettingsHeader("Appearance")
-            }
-
-            Section {
-                Toggle("Show Compass in the menu bar", isOn: Bindable(menuBar).shown)
-                SettingsNote(
-                    "Today's reminders, your habits and what's left to spend this month, from the menu bar. While it's on, closing the window keeps Compass running, locked until you open it again."
-                )
-            } header: {
-                SettingsHeader("Menu bar")
             }
 
             Section {

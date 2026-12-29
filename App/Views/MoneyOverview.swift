@@ -80,7 +80,7 @@ struct MoneyOverview: View {
     }
 
     @ViewBuilder private var tiles: some View {
-        FlexibleGlance(today: today, tile: true)
+        FlexibleTile(today: today)
         GoalsTile(today: cache.today)
         WaitingTile()
     }
@@ -149,12 +149,8 @@ struct GlanceHeader: View {
 }
 
 /// The flexible amount left this month, as Spending leads with it.
-struct FlexibleGlance: View {
+private struct FlexibleTile: View {
     let today: Day
-    /// After its link picks Spending: the menu bar panel opens the window.
-    let opened: () -> Void
-    /// The Money overview's tile: a small header and a smaller figure.
-    var tile = false
     @Environment(Navigator.self) private var navigator
     @Query private var budgetRecords: [BudgetRecord]
     @Query private var payRecords: [PayProfileRecord]
@@ -167,10 +163,8 @@ struct FlexibleGlance: View {
     /// not on every draw. Nil until the paychecks are in.
     @State private var plan: BudgetPlan?
 
-    init(today: Day, opened: @escaping () -> Void = {}, tile: Bool = false) {
+    init(today: Day) {
         self.today = today
-        self.opened = opened
-        self.tile = tile
         let month = Month(today)
         // Last month too, so a transfer whose other side landed before the 1st still pairs.
         let first = month.adding(-1).firstDay.ordinal, last = month.adding(1).firstDay.ordinal
@@ -189,25 +183,15 @@ struct FlexibleGlance: View {
         let month = Month(today)
         let name = month.monthName
         VStack(alignment: .leading, spacing: Spacing.s) {
-            if tile {
-                TileHeader(symbol: "cart", title: "Flexible left in \(name)")
-            } else {
-                GlanceHeader(title: "Flexible spending", link: "Spending") {
-                    navigator.screen = .spending; opened()
-                }
-            }
+            TileHeader(symbol: "cart", title: "Flexible left in \(name)")
             if let plan, plan.flexibleBudget > 0 {
                 let pace = FlexBudget.month(month, today: today, transactions: transactions, kinds: kinds, plan: plan)
                 let left = pace.flexibleRemaining
-                let figure = Text(
-                    tile
-                        ? (left >= 0 ? left.wholeDollars : "\((-left).wholeDollars) over")
-                        : (left >= 0 ? "\(left.wholeDollars) left" : "\((-left).wholeDollars) over")
-                )
-                .font(tile ? Typeface.section : Typeface.figure).monospacedDigit()
-                .foregroundStyle(left >= 0 ? Palette.ink : Palette.failure)
-                let budget = Text(tile ? "of \(pace.flexibleBudget.wholeDollars)" : "of \(pace.flexibleBudget.wholeDollars) for \(name)")
-                    .font(tile ? Typeface.detail : Typeface.body).foregroundStyle(Palette.inkSecondary)
+                let figure = Text(left >= 0 ? left.wholeDollars : "\((-left).wholeDollars) over")
+                    .font(Typeface.section).monospacedDigit()
+                    .foregroundStyle(left >= 0 ? Palette.ink : Palette.failure)
+                let budget = Text("of \(pace.flexibleBudget.wholeDollars)")
+                    .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
                 // The budget moves under the figure when the two don't fit on a line.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
@@ -222,24 +206,24 @@ struct FlexibleGlance: View {
                 .privateAmount()
                 PaceMeter(
                     spent: pace.flexibleSpent, budget: pace.flexibleBudget, expected: pace.expectedSoFar,
-                    tone: pace.standing.tone, showsPace: pace.daysLeft > 0, thickness: tile ? 6 : 12)
+                    tone: pace.standing.tone, showsPace: pace.daysLeft > 0, thickness: 6)
                 Text(pace.paceInWords)
                     .font(Typeface.detail)
                     .foregroundStyle(pace.standing.tone == .neutral ? Palette.inkSecondary : pace.standing.tone.color)
             } else if plan == nil {
                 // The paychecks aren't read yet (just after launch): say so, not "no budget".
-                Text("Measuring…").font(tile ? Typeface.section : Typeface.figure).foregroundStyle(Palette.inkSecondary)
+                Text("Measuring…").font(Typeface.section).foregroundStyle(Palette.inkSecondary)
             } else {
                 Text("No flexible budget yet. Set one up in Spending to see what's left each month.")
                     .font(Typeface.body).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: tile ? .infinity : nil, alignment: .topLeading)
-        .card(padding: tile ? Spacing.m : Spacing.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card(padding: Spacing.m)
         .contentShape(.rect)
-        .onTapGesture { if tile { navigator.screen = .spending } }
-        .accessibilityAddTraits(tile ? .isButton : [])
+        .onTapGesture { navigator.screen = .spending }
+        .accessibilityAddTraits(.isButton)
         // A new paycheck moves planned income, and so the flexible budget.
         .task(
             id: PlanInputs(

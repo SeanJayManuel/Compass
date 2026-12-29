@@ -7,7 +7,7 @@ public enum LockEvent: Sendable, CaseIterable {
     case screenLocked
     /// Lock Now (⌘L).
     case lockRequested
-    /// The main window closed: Compass keeps running for its menu bar panel,
+    /// The main window closed: Compass keeps running for Claude,
     /// so reopening the window counts as opening Compass again.
     case windowClosed
     /// A key press, click or scroll in Compass. Input in other apps doesn't count.

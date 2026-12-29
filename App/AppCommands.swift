@@ -26,7 +26,7 @@ struct LockCommands: Commands {
     }
 }
 
-/// Settings shares the main window's lock gate and works even when only the menu bar is open.
+/// Settings shares the main window's lock gate and works even when the window is closed.
 struct SettingsCommands: Commands {
     let navigator: Navigator
     @Environment(\.openWindow) private var openWindow
