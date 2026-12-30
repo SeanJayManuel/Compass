@@ -10,7 +10,8 @@ struct GoalRowID: Hashable {
 }
 
 /// Am I on pace? The Money overview's goals: the ones still being worked on,
-/// each opening in place to its story, then what's been reached and retired.
+/// each opening in place to its story, then what's been reached. A
+/// retired goal isn't shown anywhere; its record stays in the store.
 struct GoalsCard: View {
     /// Brings a goal's row into view, for one opened from ⌘K.
     let reveal: (GoalRowID) -> Void
@@ -39,7 +40,6 @@ struct GoalsCard: View {
     /// insert (see `celebrated`) is never overwritten.
     @State private var keptForVisit: Set<UUID> = []
     @State private var reachedOpen = false
-    @State private var retiredOpen = false
 
     var body: some View {
         let goals = goalRecords.map(\.goal)
@@ -89,11 +89,17 @@ struct GoalsCard: View {
                     details: { details(of: $0, goals: goals, names: names) })
             }
             reached(goals: goals, names: names)
-            retired(goals: goals)
         }
         .card(padding: Spacing.m)
         .sheet(item: $editing) { GoalEditor(goal: $0, accounts: accountRecords.map(\.account)) }
-        .sheet(item: $retiring) { RetireSheet(goal: $0) }
+        .confirmationDialog(
+            "Retire \(retiring?.name ?? "")?", isPresented: Binding(get: { retiring != nil }, set: { if !$0 { retiring = nil } }),
+            presenting: retiring
+        ) { goal in
+            Button("Retire Goal", role: .destructive) { retire(goal) }
+        } message: { _ in
+            Text("It leaves your goals for good. Nothing it paid for changes.")
+        }
         .fileImporter(
             isPresented: Binding(get: { photoFor != nil }, set: { if !$0 { photoFor = nil } }),
             allowedContentTypes: [.image]
@@ -115,7 +121,7 @@ struct GoalsCard: View {
         }
     }
 
-    // MARK: Reached and retired
+    // MARK: Reached
 
     /// What's been reached, folded away except a reward still to claim.
     @ViewBuilder
@@ -159,27 +165,6 @@ struct GoalsCard: View {
             }
         }
         .id(opens ? AnyHashable(GoalRowID(goal: event.goal.id)) : AnyHashable(event.id))
-    }
-
-    @ViewBuilder
-    private func retired(goals: [Goal]) -> some View {
-        let retired = goals.filter { if case .retired = $0.status { true } else { false } }
-        if !retired.isEmpty {
-            DisclosureGroup(isExpanded: $retiredOpen) {
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    ForEach(retired) { goal in
-                        if case .retired(let reason) = goal.status {
-                            Text("\(goal.name): \(reason)").font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
-                                .id(GoalRowID(goal: goal.id))
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, Spacing.s)
-            } label: {
-                Text("Retired (\(retired.count))").font(Typeface.body).foregroundStyle(Palette.inkSecondary)
-            }
-        }
     }
 
     // MARK: The list
@@ -241,7 +226,7 @@ struct GoalsCard: View {
             opened.insert(id)
             // Just reached, it's still in the list above.
             if !keptForVisit.contains(id) { reachedOpen = true }
-        case .retired: retiredOpen = true
+        case .retired: return
         }
         Task {
             try? await Task.sleep(for: .milliseconds(50))
@@ -254,6 +239,12 @@ struct GoalsCard: View {
     private func accept(_ draft: Goal) {
         error = nil
         do { try CompassStore(context: context).save(draft) } catch { self.error = error.localizedDescription }
+    }
+
+    private func retire(_ goal: Goal) {
+        withAnimation(Motion.change) {
+            SaveFailures.shared.attempt { try CompassStore(context: context).save(GoalLifecycle.retire(goal, reason: "")) }
+        }
     }
 
     private func attachPhoto(_ url: URL, to goalID: UUID) {
@@ -317,36 +308,6 @@ private struct SuccessorDraft: View {
         .padding(Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.hover, in: .rect(cornerRadius: Radius.control))
-    }
-}
-
-struct RetireSheet: View {
-    let goal: Goal
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @State private var reason = ""
-
-    var body: some View {
-        Form {
-            Text("Retiring keeps \(goal.name) in your history, greyed out, with the reason you give.")
-                .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
-            TextField("Reason", text: $reason)
-        }
-        .formStyle(.grouped)
-        .frame(width: 380)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Retire Goal") {
-                    // A failure keeps the sheet, and the reason typed, open.
-                    let saved = SaveFailures.shared.attempt {
-                        try CompassStore(context: context).save(GoalLifecycle.retire(goal, reason: reason))
-                    }
-                    if saved { dismiss() }
-                }
-                .disabled(reason.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
     }
 }
 

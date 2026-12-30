@@ -203,7 +203,7 @@ struct QuickSearchPanel: View {
             }
             Spacer(minLength: 0)
             if item.inactive {
-                Text(item.kind == .goal ? "Retired" : "Archived")
+                Text("Archived")
                     .font(Typeface.caption)
                     .foregroundStyle(Palette.inkSecondary)
             }

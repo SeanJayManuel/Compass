@@ -36,8 +36,16 @@ struct GoalReading {
 
     /// Whole percent, rounded down so 99.9% never reads as reached.
     var percent: Int {
-        if isReached { return 100 }
-        var scaled = progress.fraction * 100
+        isReached ? 100 : Self.wholePercent(progress.fraction)
+    }
+
+    /// How far along a past day's value was, against today's target. Can pass 100.
+    func percent(at value: Decimal) -> Int {
+        progress.target > 0 ? Self.wholePercent(max(value, 0) / progress.target) : 0
+    }
+
+    private static func wholePercent(_ fraction: Decimal) -> Int {
+        var scaled = fraction * 100
         var rounded = Decimal()
         NSDecimalRound(&rounded, &scaled, 0, .down)
         return NSDecimalNumber(decimal: rounded).intValue

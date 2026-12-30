@@ -59,7 +59,7 @@ extension ClaudeTools {
                 ["habit": habit, "date": text("YYYY-MM-DD. Default today.")], required: ["habit"], changes: true, run: { args in try self.removeCheckIn(args) }),
             tool(
                 "retire_goal",
-                "Retire an active money goal they've changed their mind about. Goals are never deleted; a retired one stays in history. Reached goals stay reached.",
+                "Retire an active money goal they've changed their mind about. It leaves the owner's goals in Compass; the record is kept, so undo_change can bring it back. Reached goals stay reached.",
                 ["goal": goal, "reason": text("Why, in their words.")], required: ["goal", "reason"], changes: true, run: { args in try self.retireGoal(args) }),
             tool(
                 "set_reward",

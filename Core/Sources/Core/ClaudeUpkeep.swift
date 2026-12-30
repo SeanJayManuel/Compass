@@ -108,7 +108,7 @@ extension ClaudeRules {
     /// An active goal retired, with their reason; never deleted.
     public static func retireGoal(_ goal: Goal, reason: String) throws -> Goal {
         let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !reason.isEmpty else { throw ClaudeRefusal("Say why it's retired, in their words; Goals shows it.") }
+        guard !reason.isEmpty else { throw ClaudeRefusal("Say why it's retired, in their words.") }
         switch goal.status {
         case .active: return GoalLifecycle.retire(goal, reason: reason)
         case .achieved: throw ClaudeRefusal("\(goal.name) is reached, so it stays reached; nothing to retire.")

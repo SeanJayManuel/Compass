@@ -43,8 +43,10 @@ struct GoalDetails: View {
             if let progress {
                 let reading = GoalReading(goal: goal, progress: progress, today: today)
                 if showsHeader || !goal.note.isEmpty { header(reading) }
-                history(progress, reading)
+                history(progress)
                 figures(reading)
+                    // What the chart's lines mean. Not on the chart, where hovering reads a day.
+                    .help(chartNote(progress) ?? "")
                 paidForSection
                 steps
             } else {
@@ -95,59 +97,18 @@ struct GoalDetails: View {
 
     // MARK: History
 
-    private func history(_ progress: GoalProgress, _ reading: GoalReading) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            if density == .regular {
-                HStack(alignment: .top, spacing: Spacing.m) {
-                    figure(reading)
-                    Spacer(minLength: Spacing.s)
-                    rangeButtons
-                }
-            } else {
-                figure(reading)
-                rangeButtons
-            }
-            let drawn = series.map { NetWorthSeries.averaged(NetWorthSeries.trim($0, to: range, endingOn: today), toAtMost: 240) }
-            Group {
-                if let drawn {
-                    if drawn.count > 1 {
-                        GoalHistoryChart(series: drawn, goal: goal, progress: progress, today: today)
-                    } else {
-                        Text("There's no balance history for this goal yet.")
-                            .font(Typeface.body).foregroundStyle(Palette.inkSecondary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                } else {
-                    Text("Loading…").font(Typeface.body).foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(height: 200 * TextSize.current.scale)
-            // What the lines mean, on hover rather than as a paragraph under the chart.
-            .help(drawn.flatMap { $0.count > 1 ? chartNote(progress, start: $0.first?.day) : nil } ?? "")
-        }
-    }
-
-    private func figure(_ reading: GoalReading) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(reading.figure.wholeDollars)
-                .font(Typeface.heading).monospacedDigit().foregroundStyle(Palette.ink).privateAmount()
-            Text(reading.toGoLine)
-                .font(Typeface.detail).monospacedDigit().foregroundStyle(Palette.inkSecondary).privateAmount()
-        }
-    }
-
-    private var rangeButtons: some View {
-        HStack(spacing: Spacing.xs) {
-            ForEach(ranges, id: \.self) { option in
-                Button(option.rawValue) { withAnimation(Motion.change) { storedRange = option } }
-                    .buttonStyle(RangeButtonStyle(selected: option == range))
-            }
-        }
+    private func history(_ progress: GoalProgress) -> some View {
+        let visible = series.map { NetWorthSeries.trim($0, to: range, endingOn: today) }
+        return GoalHistory(
+            visible: visible, drawn: NetWorthSeries.averaged(visible ?? [], toAtMost: 240),
+            goal: goal, progress: progress, today: today,
+            ranges: ranges, range: Binding(get: { range }, set: { storedRange = $0 }))
     }
 
     /// What the chart's lines mean, for the ones that carry no label of their own.
-    private func chartNote(_ progress: GoalProgress, start: Day?) -> String? {
+    private func chartNote(_ progress: GoalProgress) -> String? {
+        guard let series, series.count > 1 else { return nil }
+        let start = NetWorthSeries.trim(series, to: range, endingOn: today).first?.day
         var parts: [String] = []
         if !GoalReading(goal: goal, progress: progress, today: today).isReached, progress.projectionLine(today: today) != nil {
             parts.append("The dashed line carries your 3-month pace forward to the target.")
@@ -225,13 +186,16 @@ struct GoalDetails: View {
     @ViewBuilder
     private var steps: some View {
         let chain = GoalLifecycle.chain(endingWith: goal, in: goals)
-        if chain.count > 1 {
+        let shown = chain.filter { step in
+            if case .retired = step.status { false } else { true }
+        }
+        if shown.count > 1 {
             let events = Dictionary(
                 uniqueKeysWithValues: GoalLifecycle.milestones(in: goals)
                     .filter { $0.kind == .reached }.map { ($0.goal.id, $0) })
             VStack(alignment: .leading, spacing: 0) {
                 Text("Steps").font(Typeface.body.weight(.semibold)).foregroundStyle(Palette.ink).padding(.bottom, Spacing.xs)
-                ForEach(chain) { step in
+                ForEach(shown) { step in
                     if let event = events[step.id] {
                         MilestoneRow(event: event, compact: density == .compact)
                     } else {
@@ -242,7 +206,7 @@ struct GoalDetails: View {
         }
     }
 
-    /// A step in the chain that hasn't been reached yet: this goal, or one retired along the way.
+    /// A step in the chain that hasn't been reached yet.
     private func pendingStep(_ step: Goal) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.l) {
             Text(step.id == goal.id ? "Working on it" : "—")

@@ -81,8 +81,9 @@ final class SearchCache {
         }
         let categories = Set(kinds.map(\.category)).union(filed)
         found += categories.map { SearchItem(kind: .category, id: $0, title: $0) }
-        found += goals.map {
-            SearchItem(kind: .goal, id: $0.id.uuidString, title: $0.name, inactive: $0.statusRaw == "retired")
+        // A retired goal is gone from the app, so there's nothing to open.
+        found += goals.filter { $0.statusRaw != "retired" }.map {
+            SearchItem(kind: .goal, id: $0.id.uuidString, title: $0.name)
         }
         found += habits.map { SearchItem(kind: .habit, id: $0.id.uuidString, title: $0.title, inactive: $0.archived) }
         found += notes.map { SearchItem(kind: .note, id: $0.id.uuidString, title: $0.title, detail: "\($0.topic) · \($0.body)") }

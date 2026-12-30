@@ -143,7 +143,7 @@ final class ClaudeTools {
         switch goal.status {
         case .active: row["status"] = "active"
         case .achieved(let on, let value): row["status"] = "achieved"; row["achievedOn"] = iso(on); row["achievedAt"] = dollars(value)
-        case .retired(let reason): row["status"] = "retired"; row["retiredBecause"] = reason
+        case .retired(let reason): row["status"] = "retired"; if !reason.isEmpty { row["retiredBecause"] = reason }
         }
         if let progress {
             row["current"] = dollars(progress.current)

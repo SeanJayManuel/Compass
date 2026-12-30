@@ -209,7 +209,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
             [
                 GuideEntry(
                     "Opening a goal",
-                    "Goals sit at the bottom of the Money overview. Click one to open its history, figures, what it paid for, earlier steps and reward under its row, and click again to close it. Reached and retired goals fold away below the list; a reward still to claim stays in view."
+                    "Goals sit at the bottom of the Money overview. Click one to open its history, figures, what it paid for, earlier steps and reward under its row, and click again to close it. Hover over its chart to see where it stood on any past day. Reached goals fold away below the list; a reward still to claim stays in view."
                 ),
                 GuideEntry(
                     "Kinds of goal",
@@ -231,8 +231,9 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                     "Order",
                     "Goals behind their date come first, then not growing, then on track by nearest date, then undated by nearest projection."),
                 GuideEntry(
-                    "Never deleted",
-                    "A goal is achieved or retired with a reason, and stays in history. A reward is spending, never an asset.")
+                    "Reached or retired",
+                    "A reached goal stays in history. A retired one leaves the app, though what it paid for stays marked. A reward is spending, never an asset."
+                )
             ]
         case .pay:
             [

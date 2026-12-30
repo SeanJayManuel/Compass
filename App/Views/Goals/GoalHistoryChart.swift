@@ -2,6 +2,97 @@ import Charts
 import Core
 import SwiftUI
 
+/// A goal's figure over its history. Hovering the chart shows any past day's
+/// value in the figure's place. Holds the hover position, so moving the pointer
+/// re-renders only this, never the rest of the goal's details.
+struct GoalHistory: View {
+    /// Every day in the range, contiguous, so a day finds its value by offset.
+    /// nil while it loads.
+    let visible: [DailyTotal]?
+    let drawn: [DailyTotal]
+    let goal: Goal
+    let progress: GoalProgress
+    let today: Day
+    let ranges: [TimeRange]
+    @Binding var range: TimeRange
+    @Environment(\.rowDensity) private var density
+    /// The hovered day rather than its value, so a reload under the pointer
+    /// shows the new value.
+    @State private var scrubbedDay: Day?
+
+    var body: some View {
+        let scrubbed = scrubbedDay.flatMap(exact(on:))
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            if density == .regular {
+                HStack(alignment: .top, spacing: Spacing.m) {
+                    figure(scrubbed)
+                    Spacer(minLength: Spacing.s)
+                    rangeButtons
+                }
+            } else {
+                figure(scrubbed)
+                rangeButtons
+            }
+            Group {
+                if visible == nil {
+                    message("Loading…")
+                } else if drawn.count > 1 {
+                    GoalHistoryChart(
+                        series: drawn, goal: goal, progress: progress, today: today,
+                        scrubbed: scrubbed, scrubbedDay: $scrubbedDay)
+                } else {
+                    message("There's no balance history for this goal yet.")
+                }
+            }
+            .frame(height: 200 * TextSize.current.scale)
+        }
+        .onChange(of: range) { _, _ in scrubbedDay = nil }
+    }
+
+    private func exact(on day: Day) -> DailyTotal? {
+        guard let visible, let first = visible.first else { return nil }
+        let index = day.ordinal - first.day.ordinal
+        return visible.indices.contains(index) ? visible[index] : nil
+    }
+
+    /// Two lines either way, one each, so hovering never moves the chart.
+    private func figure(_ scrubbed: DailyTotal?) -> some View {
+        let reading = GoalReading(goal: goal, progress: progress, today: today)
+        return VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text((scrubbed?.total ?? reading.figure).wholeDollars)
+                .font(Typeface.heading).foregroundStyle(Palette.ink).privateAmount()
+            Group {
+                if let scrubbed {
+                    HStack(spacing: 0) {
+                        Text("On \(scrubbed.day.startDate(in: .current).formatted(date: .abbreviated, time: .omitted))")
+                        Text(" · \(reading.percent(at: scrubbed.total))% of \(progress.target.wholeDollars)").privateAmount()
+                    }
+                } else {
+                    Text(reading.toGoLine).privateAmount()
+                }
+            }
+            .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private var rangeButtons: some View {
+        HStack(spacing: Spacing.xs) {
+            ForEach(ranges, id: \.self) { option in
+                Button(option.rawValue) { withAnimation(Motion.change) { range = option } }
+                    .buttonStyle(RangeButtonStyle(selected: option == range))
+            }
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text).font(Typeface.body).foregroundStyle(Palette.inkSecondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// A goal's measured value over time, with its target, its minimum if it's a
 /// range, its target date, and the current pace carried forward to the target.
 struct GoalHistoryChart: View {
@@ -10,6 +101,11 @@ struct GoalHistoryChart: View {
     let goal: Goal
     let progress: GoalProgress
     let today: Day
+    /// The hovered day's exact value.
+    let scrubbed: DailyTotal?
+    @Binding var scrubbedDay: Day?
+    @Environment(\.scrollActivity) private var scrollActivity
+    private var isScrolling: Bool { scrollActivity?.isScrolling ?? false }
     @AppStorage(HideAmounts.key) private var amountsHidden = false
 
     private static let projectionSeries = "Projection"
@@ -84,16 +180,50 @@ struct GoalHistoryChart: View {
                     // header status and the figure line under it already say when it was reached.
                     .accessibilityLabel("Reached on \(reached.day.startDate(in: .current).formatted(date: .abbreviated, time: .omitted))")
             }
-            if let last = series.last {
-                PointMark(x: .value("Day", last.day.startDate(in: .current)), y: .value("Value", last.total.chartValue))
-                    .symbol { Circle().fill(Palette.ink).overlay(Circle().strokeBorder(Palette.surface, lineWidth: 2.5)).frame(width: 13, height: 13) }
+            if let scrubbed {
+                RuleMark(x: .value("Day", scrubbed.day.startDate(in: .current)))
+                    .foregroundStyle(Palette.inkSecondary.opacity(0.4))
+            }
+            // On the drawn line; the figure above shows the exact day.
+            if let dot = scrubbed ?? series.last {
+                PointMark(
+                    x: .value("Day", dot.day.startDate(in: .current)),
+                    y: .value("Value", (NetWorthSeries.value(on: dot.day, in: series) ?? dot.total).chartValue)
+                )
+                .symbol { Circle().fill(Palette.ink).overlay(Circle().strokeBorder(Palette.surface, lineWidth: 2.5)).frame(width: 13, height: 13) }
             }
         }
         .chartXScale(domain: start.startDate(in: .current)...max(end, start).startDate(in: .current))
         .chartYScale(domain: range.floor...range.ceiling)
         .chartXAxis { timeAxis() }
         .chartYAxis { moneyAxis() }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    // While the page scrolls, the chart moving under the pointer isn't a scrub.
+                    .allowsHitTesting(!isScrolling)
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            guard !isScrolling, let plot = proxy.plotFrame else { return }
+                            let day = day(atX: location.x - geometry[plot].origin.x, in: proxy)
+                            // Each change redraws the chart, so only a new day counts.
+                            if day != scrubbedDay { scrubbedDay = day }
+                        case .ended:
+                            if scrubbedDay != nil { scrubbedDay = nil }
+                        }
+                    }
+            }
+        }
         .accessibilityLabel(summary)
+    }
+
+    /// The day under the pointer. None past today, where the chart only has the
+    /// projection: there's no progress to read there yet.
+    private func day(atX x: CGFloat, in proxy: ChartProxy) -> Day? {
+        guard let date: Date = proxy.value(atX: x), let first = series.first?.day else { return nil }
+        let day = Day(date, in: .current)
+        return day > today ? nil : max(day, first)
     }
 
     /// The chart runs to today, the projected day, and the target date when it's near.
