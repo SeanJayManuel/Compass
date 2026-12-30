@@ -138,7 +138,7 @@ extension View {
             let screens: [(screen: Screen, name: String, extraMarks: [String], spending: SpendingChartView?)] = [
                 (.life, "life", [], nil), (.habits, "habits", [], nil), (.goals, "goals", [], nil), (.spending, "spending", ["spending.loaded"], .budget),
                 (.transactions, "transactions", ["transactions.loaded"], nil),
-                (.review, "review", [], nil), (.playbook, "playbook", [], nil), (.notes, "notes", [], nil),
+                (.review, "review", [], nil), (.notes, "notes", [], nil),
                 (.money, "money", [], nil), (.spending, "spending", ["spending.loaded"], .overTime),
                 // Coming back: what the last visit read should show at once.
                 (.money, "money", [], nil), (.spending, "spending", ["spending.loaded"], .budget),

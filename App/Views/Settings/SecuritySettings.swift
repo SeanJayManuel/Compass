@@ -188,11 +188,11 @@ private struct ClaudeChangeRow: View {
                     .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
             }
             Spacer(minLength: Spacing.s)
-            if change.undoneAt == nil {
+            if change.undoneAt != nil {
+                Text("Undone").font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
+            } else if !change.change.isInPlaybook {
                 Button("Undo") { undo(change) }
                     .accessibilityLabel("Undo: \(change.summary)")
-            } else {
-                Text("Undone").font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
             }
         }
     }

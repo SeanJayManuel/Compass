@@ -328,72 +328,18 @@ import Testing
     }
 }
 
-/// Seam 31+: what Claude may change in the Playbook.
-@Suite struct ClaudePlaybookTests {
-    // Friday Oct 30, 2026.
-    let today = Day(year: 2026, month: 10, day: 30)
-    let tee = PlaybookEntry(area: "Clothes", kind: .pick, title: "Plain tee", size: "M")
-    let nails = PlaybookEntry(area: "Grooming", kind: .pick, title: "Nails", repeatEveryDays: 10, lastDone: Day(year: 2026, month: 10, day: 22))
-
-    @Test func anEntryNeedsATitleAnAreaAndASensibleRepeat() throws {
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.checkPlaybookEntry(PlaybookEntry(area: "Clothes", kind: .pick, title: " "), among: []) }
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.checkPlaybookEntry(PlaybookEntry(area: "", kind: .pick, title: "Socks"), among: []) }
-        #expect(throws: ClaudeRefusal.self) {
-            try ClaudeRules.checkPlaybookEntry(PlaybookEntry(area: "Hair", kind: .pick, title: "Haircut", repeatEveryDays: 0), among: [])
-        }
-        try ClaudeRules.checkPlaybookEntry(PlaybookEntry(area: "Hair", kind: .pick, title: "Haircut", repeatEveryDays: 28), among: [tee])
-    }
-
-    @Test func onlyARoutineHasStepsAndStepsKeepToRealWeekdays() throws {
-        #expect(throws: ClaudeRefusal.self) {
-            try ClaudeRules.checkPlaybookEntry(PlaybookEntry(area: "Clothes", kind: .pick, title: "Socks", steps: [PlaybookStep(text: "Buy")]), among: [])
-        }
-        #expect(throws: ClaudeRefusal.self) {
-            try ClaudeRules.checkPlaybookEntry(
-                PlaybookEntry(
-                    area: "Fitness", kind: .routine, title: "Workout",
-                    steps: [PlaybookStep(text: "Push", weekdays: [7])]), among: [])
-        }
-        try ClaudeRules.checkPlaybookEntry(
-            PlaybookEntry(
-                area: "Fitness", kind: .routine, title: "Workout",
-                steps: [PlaybookStep(text: "Push", weekdays: [0])]), among: [])
-    }
-
-    @Test func notASecondEntryOfTheSameTitleInAnArea() throws {
-        #expect(throws: ClaudeRefusal.self) {
-            try ClaudeRules.checkPlaybookEntry(PlaybookEntry(area: "clothes", kind: .pick, title: "plain tee"), among: [tee])
-        }
-        // Editing an entry isn't a clash with itself.
-        var edited = tee
-        edited.size = "L"
-        try ClaudeRules.checkPlaybookEntry(edited, among: [tee])
-    }
-
-    @Test func doneIsForARepeatOnTodayOrEarlierNotBeforeItWasLastDone() throws {
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.markDone(tee, on: today, today: today) }
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.markDone(nails, on: Day(year: 2026, month: 10, day: 31), today: today) }
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.markDone(nails, on: Day(year: 2026, month: 10, day: 20), today: today) }
-        #expect(try ClaudeRules.markDone(nails, on: Day(year: 2026, month: 10, day: 22), today: today) == nil)
-        #expect(try ClaudeRules.markDone(nails, on: today, today: today)?.lastDone == today)
-    }
-
-    @Test func aSizeIsSetByItsLabelOrAdded() throws {
-        let sizes = PlaybookSizes(rows: [PlaybookSize(label: "Suit", value: "38S")])
-        let changed = try ClaudeRules.setSize(sizes, label: "suit", value: "42R")
-        #expect(changed.rows.map(\.value) == ["42R"])
-        #expect(changed.rows.first?.label == "Suit")
-        let added = try ClaudeRules.setSize(sizes, label: "Shoes", value: "10.5")
-        #expect(added.rows.map(\.label) == ["Suit", "Shoes"])
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.setSize(sizes, label: "Suit", value: "38S") }
-        #expect(throws: ClaudeRefusal.self) { try ClaudeRules.setSize(sizes, label: "Shoes", value: " ") }
-    }
-
-    @Test func undoRemovesAnAddedEntryOnlyWhileItsAsClaudeMadeIt() {
-        #expect(ClaudeRules.canUndoNewEntry(current: tee, created: tee))
-        var edited = tee
-        edited.notes = "Wash cold"
-        #expect(!ClaudeRules.canUndoNewEntry(current: edited, created: tee))
+/// The Playbook is gone (Dec 29, 2026), but changes Claude made in it stay in the log.
+@Suite struct ClaudePlaybookLogTests {
+    @Test func aLoggedPlaybookChangeStillReadsBackWithNothingToUndo() throws {
+        let logged = """
+            {"id":"6B1D2C5E-0C52-4C3B-9A0B-0D4E5B1F7A11","at":783000000,"tool":"add_playbook_entry","summary":"Added “Nails” to Grooming in the Playbook",
+            "change":{"playbookAdded":{"_0":{"id":"0F0C2B0A-1111-4C3B-9A0B-0D4E5B1F7A11","area":"Grooming","kind":"routine","title":"Nails","detail":"",
+            "source":"","size":"","notes":"","steps":[{"id":"0F0C2B0A-2222-4C3B-9A0B-0D4E5B1F7A11","text":"Clip","weekdays":[0]}],"repeatEveryDays":7,
+            "reminder":{"linked":{"id":"r1","externalID":"x1"}}}}}}
+            """
+        let activity = try JSONDecoder().decode(ClaudeActivity.self, from: Data(logged.utf8))
+        #expect(activity.change.isInPlaybook)
+        #expect(!ClaudeChange.visionEdited(before: "", after: "Rested").isInPlaybook)
     }
 }
 

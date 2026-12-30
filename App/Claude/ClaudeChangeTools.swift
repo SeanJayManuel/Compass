@@ -2,8 +2,8 @@ import Core
 import Foundation
 
 /// The tools that let Claude change things (seam 31): goals' definitions,
-/// reminders, habits and check-ins, the vision, the Playbook
-/// (`ClaudePlaybookTools`) and events, in the Compass calendar or another writable one. The rules are `ClaudeRules`, in Core. Every change is logged
+/// reminders, habits and check-ins, the vision
+/// and events, in the Compass calendar or another writable one. The rules are `ClaudeRules`, in Core. Every change is logged
 /// (Settings > Security > Changes by Claude), and undo takes it back while
 /// it still holds.
 extension ClaudeTools {
@@ -159,7 +159,7 @@ extension ClaudeTools {
             tool(
                 "undo_change", "Take back one change Claude made, as Undo in Compass does. Refused when what it changed was changed again since.",
                 ["change": text("Its id (from changes).")], required: ["change"], changes: true, run: { args in try self.undoChange(args) })
-        ] + playbookChangeTools + noteChangeTools + upkeepChangeTools + categoryChangeTools
+        ] + noteChangeTools + upkeepChangeTools + categoryChangeTools
     }
 
     private func undoChange(_ args: Arguments) throws -> [String: Any] {
@@ -734,12 +734,10 @@ extension ClaudeTools {
                 title: event.title, start: event.start, end: event.end,
                 isAllDay: event.isAllDay, notes: event.notes, calendarID: home, repeating: event.repeating
             ).id
-        case .playbookAdded, .playbookEdited, .sizesEdited:
-            try undoPlaybook(entry.change)
+        case .playbookAdded, .playbookEdited, .sizesEdited, .playbookDeleted:
+            throw Problem("The Playbook isn't in Compass any more, so its changes can't be taken back.")
         case .noteAdded, .noteEdited, .noteDeleted:
             try undoNote(entry.change)
-        case .playbookDeleted:
-            try undoPlaybook(entry.change)
         default:
             if try !undoCategory(entry.change) { try undoUpkeep(entry.change) }
         }

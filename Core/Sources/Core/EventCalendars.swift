@@ -51,7 +51,7 @@ extension ClaudeRules {
         if let until = rule.until, until < first {
             throw ClaudeRefusal("The repeat ends \(until.iso), before the event starts (\(first.iso)).")
         }
-        let weekday = Playbook.weekday(first)
+        let weekday = Week.weekday(first)
         if !rule.weekdays.isEmpty, !rule.weekdays.contains(weekday) {
             throw ClaudeRefusal(
                 "The event starts on a \(ReminderRepeat.weekdayNames[weekday]), which isn't one of the repeat's weekdays; start it on one of them.")

@@ -76,7 +76,7 @@ import Testing
         #expect(ReminderListNames.parse("Now,  Soon ,", standard: ["This Week"]) == ["Now", "Soon"])
         #expect(ReminderListNames.parse("  ", standard: ["This Week"]) == ["This Week"])
         #expect(ReminderListNames.parse(nil, standard: ["Admin", "Errands"]) == ["Admin", "Errands"])
-        #expect(ReminderListNames.standard.matches(.repeats, "repetitive tasks "))
+        #expect(ReminderListNames.standard.matches(.living, "living list "))
         #expect(!ReminderListNames.standard.matches(.week, "Someday"))
     }
 

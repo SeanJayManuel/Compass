@@ -9,7 +9,7 @@ The guide has two layers:
 
 ## What Compass is for
 
-A calm, private place to see where your money and your year stand. Every screen answers one question quickly. Money asks "where am I?": net worth beside allocation, expandable account classes, then Flexible left and Goals. Life asks "how is this week and quarter going?": Calendar day tiles, two-week habit strips beside To do/Admin, This quarter/Coming up, then Vision/bets/Living List. Habits asks "am I keeping them up?" with tally, grids and trends. Playbook asks "what works for me?" with a searchable list of Today, sizes and area-grouped entries, then selected details. Spending asks "how much flexible money is left?" and Goals asks "which goal needs a look?".
+A calm, private place to see where your money and your year stand. Every screen answers one question quickly. Money asks "where am I?": net worth beside allocation, expandable account classes, then Flexible left and Goals. Life asks "how is this week and quarter going?": Calendar day tiles, two-week habit strips beside To do/Admin, This quarter/Coming up, then Vision/bets/Living List. Habits asks "am I keeping them up?" with tally, grids and trends. Spending asks "how much flexible money is left?" and Goals asks "which goal needs a look?".
 
 Review answers “what needs checking?”, Transactions answers “what came in and went out?”, Notes answers “what have I decided?”, and Settings holds the six forms behind the same lock as the rest of the app.
 
@@ -70,7 +70,7 @@ Read [PERFORMANCE.md](PERFORMANCE.md) before adding interactions or motion. Its 
 ### 7. It's a Mac app
 
 - One prominent (`.borderedProminent`) button per screen at most, for what you do most there: Confirm All on Review, Add on a next-goal suggestion. The rest are plain.
-- The top bar owns global search (⌘K, `TopBarSearch` → `QuickSearchPanel`). Transactions and Playbook also keep local `SearchField` filters; local search never replaces global search.
+- The top bar owns global search (⌘K, `TopBarSearch` → `QuickSearchPanel`). Transactions also keeps a local `SearchField` filter; local search never replaces global search.
 - Use native controls (menus, pickers, toggles, sheets) before custom ones, and follow macOS habits: ⌘ shortcuts, Esc to back out, right-click menus that match the visible `…` menu. The sidebar, top bar and shared rows follow the approved Workbench frame; menus, pickers, sheets and shortcuts remain native.
 - Buttons on screen never end in "…" (it reads as unfinished): "Categories", "Edit budget", "Review". Right-click menu items keep the macOS "…" for one that opens a window.
 - Content sits in a centred column (`Spacing.column`, 960 pt scaled). Goals and Transactions use two columns when their canvas reaches 940 pt scaled; narrow windows return to their list/page or inline flow.
@@ -88,7 +88,7 @@ Read [PERFORMANCE.md](PERFORMANCE.md) before adding interactions or motion. Its 
 
 `AppFrame` owns navigation, the screen name, global search and screen actions. The sidebar puts Review first, then Life and Money, with Notes under Context and a Settings row (sliders icon) at the bottom. The window's close, minimize and zoom buttons sit inside the panel's top, level with the top bar (`WindowButtonPlacement`); folded, the panel stays at least 78 pt wide to hold them. ⌃⌘S folds the sidebar; below 920 pt scaled it folds automatically. The 52 pt scaled top bar and the sidebar's upper space drag the window, which has no title bar.
 
-Keep the range on Money, month/view on Spending, New goal on Goals, New habit on Life, and Add on Playbook/Notes in the top bar. Spending's Edit budget, Fill in from history and Categories share ⋯ with the money actions. At narrow widths search becomes an icon on every screen; money actions are grouped in ⋯ at all widths. Local filters, card headings and figures stay in the canvas. Screens do not repeat their screen title. Review's selected/all confirmation sits in the top bar; its waiting count and keyboard hint stay above the queue.
+Keep the range on Money, month/view on Spending, New goal on Goals, New habit on Life, and Add on Notes in the top bar. Spending's Edit budget, Fill in from history and Categories share ⋯ with the money actions. At narrow widths search becomes an icon on every screen; money actions are grouped in ⋯ at all widths. Local filters, card headings and figures stay in the canvas. Screens do not repeat their screen title. Review's selected/all confirmation sits in the top bar; its waiting count and keyboard hint stay above the queue.
 
 Settings is a canvas screen, reached through the sidebar's Settings row, the ⌘, shortcut or ⓘ. Its native segmented selector becomes a menu when it does not fit. The lock screen is a separate surface using the same tokens.
 
@@ -103,13 +103,13 @@ Everything here lives in `App/Design/`. Views never hard-code a colour, font or 
 | Typefaces | Chosen in Settings: headings (Geist, New York, Spectral, Geist Serif, Charter, Iowan Old Style, Palatino, SF Pro) and text (Geist, SF Pro, Public Sans, Avenir Next, Seravek, Helvetica Neue). Every face has lining figures. Geist (Vercel's, the default for both), Spectral and Public Sans (seanjaymanuel.com's) and Geist Serif are bundled in `App/Fonts` under the OFL | `DisplayFace`, `TextFace` |
 | Color theme | One palette, Workbench (Nov 9, 2026, after Vult): near-neutral greys, white cards on light grey, near-black in dark mode, a blue accent. Light, dark or matching the Mac is the Appearance setting. Sets canvas, cards, ink, rules and the sidebar fill | `ColorTheme` in `Theme.swift`; `Palette.canvas`, `surface`, `ink`, `inkSecondary`, `rule`, `sidebar` |
 | Surfaces | Raised cards, 12 pt corners (`Radius.card`; controls 8), with a one-pixel hairline edge | `.card()`, `Hairline`, `Radius` |
-| Row marks | A round mark leads transaction, account, habit, Playbook and note rows: a merchant's logo edge to edge (its tile becomes the circle) when Compass has one (logo.dev with a key, else Google's icon), otherwise initials on a quiet tint; an account's institution in its class colour (the same as its swatch); a habit's icon from its name (`HabitIcon`). Reminders have none. Habit marks sit with the title so weekday controls keep the full card width. Decorative, so VoiceOver skips it | `RowMark`, `MerchantLogos`, `HabitIcon` |
+| Row marks | A round mark leads transaction, account, habit and note rows: a merchant's logo edge to edge (its tile becomes the circle) when Compass has one (logo.dev with a key, else Google's icon), otherwise initials on a quiet tint; an account's institution in its class colour (the same as its swatch); a habit's icon from its name (`HabitIcon`). Reminders have none. Habit marks sit with the title so weekday controls keep the full card width. Decorative, so VoiceOver skips it | `RowMark`, `MerchantLogos`, `HabitIcon` |
 | Frame | A floating sidebar panel (216 pt; folded to icons, 64 pt scaled and at least 78 pt; 12 pt corners, hairline edge; the selected row a quiet ink tint with its icon in the accent) and a 52 pt top bar: section / screen, then search (⌘K), the screen's own controls (Money's range as a strip of segments, a menu when narrow), and one ⋯ menu with add account, import, sync and How this works. No title bar. Below 920 pt (scaled) the sidebar folds itself, search becomes an icon and every money screen groups add account, import and sync in one menu | `AppFrame`, `TopBarButton`, `Palette.selection`, `hover` |
 | Review | New transactions and this month’s one-sided transfers, expandable current-category/budget details, a visible active row, ↑↓/Space/Return/Esc, top-bar confirmation, Decided, and five-second Undo in a card floating at the bottom: a decided row leaves, the next lands under the pointer, and nothing else moves the list. Money colors match Transactions; saving errors stay visible | `ReviewView`, `ReviewDetails`, `ReviewUndo`, `CategoryGuess`, `PendingDecisions` |
 | Money overview | Card for card as the draft (Nov 10, 2026), 16 pt card padding: net worth ("Net worth" with a small Total/By class/Monthly menu, the figure, this month's change; assets and owed at the right; the year so far and outside-retirement in the figure's tooltip; 200 pt chart, with the nearest unreached net worth goal as a dashed line when it's near the line) with Asset allocation beside it; Accounts with one line per class (swatch, name · count, share bar, share, change this month, balance), opening to the class's history and accounts, and a staleness line only when something needs an update; then two tiles: Flexible left and Goals (how many on pace, the first that needs a look). Stacked below 900 pt scaled | `MoneyOverview`, `AssetAllocation`, `AccountsBreakdown` |
 | Transactions | Day groups with quiet money colors; summary/details panel on the right at wide widths, inline details and expandable summary at narrow widths. The summary shows six months of bars (money in green, money out red) ending with this month or the filtered one, chosen and the others dimmed; figures and where it went are for the chosen month. With no filter it reads only those months, so it doesn't wait for the whole history | `TransactionsView`, `TransactionPanels` |
 | Spending and Goals | Spending leads with its flexible figure and budget cards; the month and Budget / Over time are in the top bar, and Edit budget, Fill in from history and Categories are in its ⋯ menu. Goals has a 312 pt list beside its details at wide widths; narrow windows keep the list/page flow. New goal is in the top bar. | `SpendingView`, `GoalsView`, `TopBarActions` |
-| Life and Context | Life follows the draft (Nov 10, 2026): This week as seven day tiles with event chips (today outlined), Habits (14 days as squares, a check for today) beside To do (with Admin), This quarter (with Coming up), then the Vision with bets and the living list; the Playbook's today is on the Playbook only; Habits keeps its tally and grids. The Playbook is a list and its details, as Goals: a 312 pt list (search, Today, My sizes, then entries by area with an area icon and status) beside the chosen item at wide widths, list then details with a back link when narrow. New habit and Playbook/Notes Add are in the top bar; Notes keeps its native topic picker | `LifeOverview`, `HabitsView`, `PlaybookView`, `NotesView` |
+| Life and Context | Life follows the draft (Nov 10, 2026): This week as seven day tiles with event chips (today outlined), Habits (14 days as squares, a check for today) beside To do (with Admin), This quarter (with Coming up), then the Vision with bets and the living list; Habits keeps its tally and grids. New habit and Notes Add are in the top bar; Notes keeps its native topic picker | `LifeOverview`, `HabitsView`, `NotesView` |
 | Settings | All six forms live in the main canvas, under a native segmented selector that becomes a menu when narrow. The sidebar's Settings row, ⌘, and ⓘ route here through the main window's lock gate. Grouped form backgrounds blend with the canvas | `SettingsView`, `SettingsCommands`, `SettingsPane` |
 | Accent | Workbench's blue by default (Default); eight presets or a custom colour override it | `Palette.needle`, `needleText`, `onNeedle`, `Theme.swift` |
 | App icon | One of four paper marks (Convergence, the default; Keystone; Fold; Focus) on a rounded square (Fold shaded, the rest flat), in its own color or the accent's | `AppMark`, `IconArt`, `IconColor` |
@@ -147,7 +147,7 @@ When unsure which row a change is, use the bigger one. Steps 2–4 apply at ever
 
 ### 1. Render the matrix
 
-Build Debug, then render into a new folder so it can be compared with the last one. This is the full matrix; for one screen add `--snapshot-screens money` (or the screen's name: `money`, `spending`, `transactions`, `goals`, `review`, `life`, `habits`, `playbook`, `notes`, `settings`, `lock`) to each line and drop the lines you don't need:
+Build Debug, then render into a new folder so it can be compared with the last one. This is the full matrix; for one screen add `--snapshot-screens money` (or the screen's name: `money`, `spending`, `transactions`, `goals`, `review`, `life`, `habits`, `notes`, `settings`, `lock`) to each line and drop the lines you don't need:
 
 ```bash
 APP="build/debug.noindex/Build/Products/Debug/Compass Dev.app/Contents/MacOS/Compass Dev"
@@ -159,7 +159,7 @@ for a in light dark; do
 done
 ```
 
-A full run writes 17 images per configuration: ten canvas screens, six explicit Settings tabs and the lock screen. Each Settings tab always renders, even with `--snapshot-screens`; `settings` also captures the saved tab. Snapshot defaults affect only that run. Run launches sequentially because they share the demo store.
+A full run writes 16 images per configuration: nine canvas screens, six explicit Settings tabs and the lock screen. Each Settings tab always renders, even with `--snapshot-screens`; `settings` also captures the saved tab. Snapshot defaults affect only that run. Run launches sequentially because they share the demo store.
 
 Cover the states the change affects as well as the initial screen:
 
@@ -171,7 +171,7 @@ Cover the states the change affects as well as the initial screen:
 | Review | `--open-review "Hardware Co"`; include a categorized row, a matched transfer and `--snapshot-defaults review.selectFirst=true` to check both confirmation controls |
 | Goals | `--open-goal "Emergency fund"`; check the wide list/detail and narrow page |
 | Transactions | `--open-transaction "<demo merchant>"`; include a split charge and `--snapshot-defaults transactions.summary=true` at narrow widths |
-| Life, Playbook, Notes, long forms | `--snapshot-size 1280x2400` to inspect content below the initial scroll position |
+| Life, Notes, long forms | `--snapshot-size 1280x2400` to inspect content below the initial scroll position |
 | Settings | All six tab images; use `--snapshot-defaults guide.topic=life` (or the affected topic) for How it works |
 
 If top-bar controls change, also check 720 pt with Larger text. Use only demo names in these commands.
@@ -227,7 +227,7 @@ The Workbench redesign (Nov 9–10, 2026) and the earlier finance design pass ar
 - **Goals:** a new achievement fills its bar once and stays for the visit; ⌘[ and Esc go back on a narrow page; row and right-click menus work by keyboard; reward photos persist.
 - **Spending:** typing planned amounts, month scope, collapsing groups, Budget/Over time, stepping months, hover breakdowns and charges; fast reads don't flash a loading line.
 - **Transactions:** ⌘F, filters, refiling, splits and details saving on navigation; summaries independent of how far you've scrolled.
-- **Editing elsewhere:** top-bar New/Add, Spending's ⋯ actions, goal switching and search links, expanded account actions and history, Playbook and Notes editors and deletion.
+- **Editing elsewhere:** top-bar New/Add, Spending's ⋯ actions, goal switching and search links, expanded account actions and history, Notes editor and deletion.
 - **Life and real services:** today's habit check, earlier days and linked reminder completion; Vision and yearly bets persist after relaunch; Reminders and Calendar changes.
 - **Accessibility:** Hide Amounts on figures, charts and details; VoiceOver; keyboard-only use; Small and Larger text; Reduce Motion; Increase Contrast; a 1x display.
 

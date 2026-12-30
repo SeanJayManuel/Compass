@@ -19,7 +19,7 @@ The Workbench frame keeps a floating sidebar and top bar around the main canvas 
 
 - **Overview** (Life) keeps the quarter clock and Calendar's seven day tiles first, then two-week habit strips beside To do with Admin, This quarter with Coming up, and the Vision with yearly bets and Living List. Reminders can be ticked here; New habit is in the top bar. Weeks run Sunday–Saturday.
 - **Habits** shows today's tally, the shared day grid and each habit's streaks and history. Life's habit rows hold check-ins, earlier days and reminder links.
-- **Playbook** is a searchable list of Today, My sizes and entries grouped by area, beside the chosen item's details when wide. Picks, routines, repeats and notes retain their editors and actions; due/restock hints stay, while the old purchase-history block is gone. **Notes** keeps full notes grouped by topic. Their Add buttons are in the top bar (⌘N).
+- **Notes** keeps full notes grouped by topic. Its Add button is in the top bar (⌘N).
 
 ### Settings
 

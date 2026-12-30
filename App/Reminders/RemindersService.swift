@@ -28,10 +28,7 @@ final class RemindersService {
     @ObservationIgnored private var sampleDone: [String: Reminder] = [:]
 
     /// Nil in the sandbox.
-    let store: EKEventStore?
-    /// Called each time both reads land, so the Playbook's reminders follow
-    /// changes made in Reminders (`PlaybookReminders`).
-    @ObservationIgnored var onLoad: (() -> Void)?
+    private let store: EKEventStore?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// Bumped by each fetch and each tick, so an older fetch that lands late
     /// can't put back a list from before.
@@ -101,7 +98,7 @@ final class RemindersService {
                 guard let self, self.generation == fetch else { return }
                 self.reminders = mapped
                 self.landed += 1
-                if self.landed == 2 { self.loaded = true; self.onLoad?() }
+                if self.landed == 2 { self.loaded = true }
             }
         }
         let since = Calendar.current.date(
@@ -114,7 +111,7 @@ final class RemindersService {
                 guard let self, self.generation == fetch else { return }
                 self.completed = mapped
                 self.landed += 1
-                if self.landed == 2 { self.loaded = true; self.onLoad?() }
+                if self.landed == 2 { self.loaded = true }
             }
         }
     }

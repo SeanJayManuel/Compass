@@ -8,8 +8,7 @@ public struct ClaudeRefusal: Error, Hashable, Sendable {
 
 /// What Claude may change through Compass's endpoint (seam 31): money goals'
 /// definitions (never deleted), reminders, habits and check-ins, the vision,
-/// the Playbook and its sizes, notes, a transaction's note, flags and
-/// category, the budget's amounts and roles, and events in the Compass
+/// notes, a transaction's note, flags and category, the budget's amounts and roles, and events in the Compass
 /// calendar, only its own; the rest of what Claude keeps up is in
 /// `ClaudeUpkeep`. Synced balances, a transaction's amount, date and
 /// merchant, and sync stay read-only. Every change is logged with what undo
@@ -274,82 +273,9 @@ public enum ClaudeRules {
         return changed
     }
 
-    // MARK: The Playbook
-
-    /// As the Playbook's editor allows: a title and an area, a repeat of 1
-    /// to 365 days, steps only on a routine and only on real weekdays, and
-    /// not a second entry of the same title in its area.
-    public static func checkPlaybookEntry(_ entry: PlaybookEntry, among entries: [PlaybookEntry]) throws {
-        guard !entry.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ClaudeRefusal("An entry needs a title.") }
-        guard !entry.area.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ClaudeRefusal("An entry needs an area, like Clothes, Hair, Grooming, Skin, Teeth or Fitness.")
-        }
-        if let every = entry.repeatEveryDays, !(1...365).contains(every) { throw ClaudeRefusal("repeat_every_days must be from 1 to 365.") }
-        if entry.kind != .routine, !entry.steps.isEmpty { throw ClaudeRefusal("Only a routine has steps; make it kind routine.") }
-        if entry.steps.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            throw ClaudeRefusal("Every step needs some text.")
-        }
-        if entry.steps.contains(where: { !$0.weekdays.isSubset(of: 0...6) }) { throw ClaudeRefusal("Weekdays run mon to sun.") }
-        if entries.contains(where: { $0.id != entry.id && $0.area.sameTitle(as: entry.area) && $0.title.sameTitle(as: entry.title) }) {
-            throw ClaudeRefusal("\(entry.area) already has \(entry.title); edit that one instead.")
-        }
-    }
-
-    /// Done on a day, for a repeat: today or earlier, and not before it was
-    /// last done. Nil when that's its last done day already.
-    public static func markDone(_ entry: PlaybookEntry, on day: Day, today: Day) throws -> PlaybookEntry? {
-        guard entry.repeatEveryDays != nil else {
-            throw ClaudeRefusal("\(entry.title) doesn't repeat; give it repeat_every_days with edit_playbook_entry first.")
-        }
-        guard day <= today else { throw ClaudeRefusal("\(day.iso) hasn't happened yet.") }
-        if let last = entry.lastDone {
-            if last == day { return nil }
-            if day < last { throw ClaudeRefusal("\(entry.title) was last done \(last.iso), after \(day.iso).") }
-        }
-        return Playbook.markDone(entry, on: day)
-    }
-
-    /// Sets the size on the line with this label (ignoring case), or adds a line.
-    public static func setSize(_ sizes: PlaybookSizes, label: String, value: String) throws -> PlaybookSizes {
-        let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !label.isEmpty, !value.isEmpty else { throw ClaudeRefusal("A size needs a label, like Suit, and a value, like 38S.") }
-        var changed = sizes
-        if let index = changed.rows.firstIndex(where: { $0.label.sameTitle(as: label) }) {
-            guard changed.rows[index].value != value else { throw ClaudeRefusal("\(changed.rows[index].label) is \(value) already; nothing to change.") }
-            changed.rows[index].value = value
-        } else {
-            changed.rows.append(PlaybookSize(label: label, value: value))
-        }
-        return changed
-    }
-
-    /// A Playbook entry or note Claude added goes again only while it's as Claude made it.
+    /// A note Claude added goes again only while it's as Claude made it.
     public static func canUndoNewEntry<Entry: Equatable>(current: Entry, created: Entry) -> Bool {
         current == created
-    }
-
-    /// The same for a Playbook entry, whose reminder link the sync sets
-    /// (seam 46) and undo leaves to it.
-    public static func canUndoNewEntry(current: PlaybookEntry, created: PlaybookEntry) -> Bool {
-        current.withoutReminder == created.withoutReminder
-    }
-
-    /// An edit to a Playbook entry, taken back while the entry is as Claude
-    /// left it, keeping the reminder it's linked to now.
-    public static func restoreEntry(current: PlaybookEntry, before: PlaybookEntry, after: PlaybookEntry) -> PlaybookEntry? {
-        guard current.withoutReminder == after.withoutReminder else { return nil }
-        var restored = before
-        restored.reminder = current.reminder
-        return restored
-    }
-
-    /// A deleted entry brought back: Compass deleted its reminder with it, so
-    /// it gets a fresh one. One they'd turned off stays off.
-    public static func restoringDeleted(_ entry: PlaybookEntry) -> PlaybookEntry {
-        var restored = entry
-        if restored.reminder != .off { restored.reminder = nil }
-        return restored
     }
 
     // MARK: Notes
@@ -542,7 +468,7 @@ public enum ClaudeRules {
         "Compass has no tool called \(name). Synced balances, balance history, sync and transactions' amounts, dates and merchants are read-only for Claude, "
             + "nothing moves money, and goals and synced transactions are never deleted. Claude can create, change or retire money goals and set their rewards, "
             + "add, edit, move, tick off, reopen or delete reminders, add, edit, archive or delete habits and check-ins, edit the vision and this year's bets, "
-            + "keep up the Playbook and its sizes, add, edit or delete notes, change pay settings and expected bonuses and vests, "
+            + "add, edit or delete notes, change pay settings and expected bonuses and vests, "
             + "create manual accounts, rename or archive accounts and enter manual accounts' balances, set or delete merchant rules, "
             + "create, rename or merge categories, add a transaction to a manual account (add_transaction), split one into categories, "
             + "change a transaction's note, one-off and reimbursable flags or category (edit_transaction), "
@@ -700,6 +626,15 @@ public enum ClaudeChange: Hashable, Codable, Sendable {
     case accountCreated(Account, opening: BalanceSnapshot)
     /// A This Quarter reminder's reward, kept on its target link (Nov 1, 2026).
     case quarterRewardSet(linkID: UUID, title: String, before: Reward?, after: Reward)
+
+    /// Made in the Playbook, which was removed on Dec 29, 2026: it stays in
+    /// the list of changes with nothing left to undo.
+    public var isInPlaybook: Bool {
+        switch self {
+        case .playbookAdded, .playbookEdited, .sizesEdited, .playbookDeleted: true
+        default: false
+        }
+    }
 }
 
 /// A reminder Claude deleted, with enough to make it again.

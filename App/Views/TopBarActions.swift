@@ -75,12 +75,6 @@ struct TopBarActions: View {
                 Button("New habit") { navigator.newHabitRequest += 1 }
                     .font(Typeface.detail).buttonStyle(.borderless)
             }
-            if screen == .playbook {
-                Button("Add") { navigator.newPlaybookRequest += 1 }
-                    .font(Typeface.detail).buttonStyle(.borderless)
-                    .keyboardShortcut("n", modifiers: .command)
-                    .accessibilityLabel("Add to Playbook")
-            }
             if screen == .notes {
                 Button("Add") { navigator.newNoteRequest += 1 }
                     .font(Typeface.detail).buttonStyle(.borderless)

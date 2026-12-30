@@ -97,7 +97,7 @@ extension ClaudeTools {
                 run: { _ in try self.categories() }),
             tool(
                 "reminders",
-                "Apple Reminders as the Life overview sorts them, each repeating one with its repeat (custom when only Reminders can describe it): this week (overdue first, then Playbook repeats due by tomorrow, marked playbookEntry and ticked with done_playbook_entry, not complete_reminder; Compass keeps each as a reminder on their phone, listed only here as the entry), every day (daily repeats no habit stands in for; the habits tool has the rest), admin, this quarter (with target, progress and any reward for ones following net worth or a goal), coming up (deadlines in the next few months that are not quarter goals), living list (and what was ticked off it this year, with dates), and the inbox count.",
+                "Apple Reminders as the Life overview sorts them, each repeating one with its repeat (custom when only Reminders can describe it): this week (overdue first), every day (daily repeats no habit stands in for; the habits tool has the rest), admin, this quarter (with target, progress and any reward for ones following net worth or a goal), coming up (deadlines in the next few months that are not quarter goals), living list (and what was ticked off it this year, with dates), and the inbox count.",
                 run: { _ in try await self.remindersAgenda() }),
             tool("habits", "Each habit: times a week, check-ins this week and still needed, streak, and the last 8 weeks.", run: { _ in try self.habits() }),
             tool(
@@ -117,7 +117,6 @@ extension ClaudeTools {
                     "end": text("ISO 8601 date-time or YYYY-MM-DD (to the end of that day). Default 7 days after start."),
                     "minimum_minutes": ["type": "integer", "description": "Shortest gap worth listing. Default 30."]
                 ], run: { args in try self.freeTime(args) }),
-            playbookReadTool,
             notesReadTool
         ] + categoryReadTools
     }

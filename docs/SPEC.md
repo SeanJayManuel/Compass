@@ -6,7 +6,7 @@ Current scope, refreshed Nov 10, 2026. [DECISIONS.md](DECISIONS.md) records the 
 
 A personal, local-first Mac app that replaces Monarch Money and answers: where do my money, week and quarter stand? One user; all USD. SwiftUI, SwiftData and Swift Charts on macOS 26 or later. `Core` owns the calculations and rules; views present them. `main` is the current version and supplies the Release app in `/Applications`.
 
-Money, budgets, Life, Calendar, Pay, Playbook, Notes and Claude access are built. iPhone/iCloud, holdings-level investment performance, health records, journal imports, multi-user sharing and a hosted service are outside the current scope. A personal agent may later use the existing local endpoint. These are possibilities, not commitments.
+Money, budgets, Life, Calendar, Pay, Notes and Claude access are built. iPhone/iCloud, holdings-level investment performance, health records, journal imports, multi-user sharing and a hosted service are outside the current scope. A personal agent may later use the existing local endpoint. These are possibilities, not commitments.
 
 Keep the app small: a feature must answer a recurring question or remove repeated work. Prefer an existing screen, model or native control. Preserve performance and existing behavior; the feature-work gate and caps are in [PERFORMANCE.md](PERFORMANCE.md). Design rules and visual checks are in [DESIGN.md](DESIGN.md).
 
@@ -23,7 +23,6 @@ The Workbench frame has a folding sidebar, global search (⌘K), screen controls
 | Goals | Attention-ordered list and selected goal's details, or a separate detail page when narrow; progress, pace, history, target/projection, funding, milestones, notes and rewards |
 | Life | Quarter clock; Sunday–Saturday Calendar day tiles; two-week habit strips beside To do with Admin; This quarter with Coming up; Vision, yearly bets and Living List |
 | Habits | Today's tally, aggregate day grid and each habit's streaks and history. Check-ins and earlier days are edited from Life |
-| Playbook | Searchable list of Today, My sizes and entries grouped by area; selected pick, routine or note in full. Repeats, weekday steps, due/restock hints and linked reminders |
 | Notes | Short standing rules and reasons grouped by topic. Full bodies, editing and deletion; refer to figures elsewhere instead of copying them |
 | Settings | Profile, Appearance, Pay, How it works, Security and Data in the main canvas, behind the same lock. ⌘, opens Settings; ⓘ opens the guide for the current screen |
 
@@ -55,7 +54,7 @@ Apple Reminders owns the task lists: This Week, Admin/Errands, This Quarter, Com
 
 A quarter reminder may follow net worth or a money goal, with a target and reward. The progress bar does not automatically complete or reopen its reminder. Vision and yearly bets are editable locally; Living List stays in Reminders. The old Resolutions and separate Vision screens are retired; legacy records remain in backups.
 
-Calendar is read through EventKit, with calendar visibility chosen in Settings. Day tiles show event chips, all-day first; events open Calendar. Playbook Today lives on Playbook. Its repeats use plain linked reminders in Repetitive Tasks, due from the last completion rather than a fixed repeating schedule. Notes store durable rules and reasons, not duplicated balances or budget figures.
+Calendar is read through EventKit, with calendar visibility chosen in Settings. Day tiles show event chips, all-day first; events open Calendar. Notes store durable rules and reasons, not duplicated balances or budget figures.
 
 ## Privacy, storage and Claude
 

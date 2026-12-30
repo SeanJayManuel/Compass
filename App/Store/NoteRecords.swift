@@ -2,7 +2,7 @@ import Core
 import Foundation
 import SwiftData
 
-/// A note for Claude, stored as JSON beside its id like Playbook entries.
+/// A note for Claude, stored as JSON beside its id like habits.
 @Model
 final class NoteRecord {
     @Attribute(.unique) var id: UUID

@@ -3,7 +3,7 @@
 /// you're on by the toolbar's ⓘ. Written from the logic in `Core`, so a
 /// change there that alters what a number means changes its line here too.
 enum GuideTopic: String, CaseIterable, Identifiable {
-    case life, habits, playbook, money, spending, transactions, goals, pay, notes, sync
+    case life, habits, money, spending, transactions, goals, pay, notes, sync
 
     static let key = "guide.topic"
 
@@ -13,7 +13,6 @@ enum GuideTopic: String, CaseIterable, Identifiable {
         switch self {
         case .life: "Life overview"
         case .habits: "Habits"
-        case .playbook: "Playbook"
         case .money: "Net worth and accounts"
         case .spending: "Spending and the budget"
         case .transactions: "Transactions"
@@ -29,7 +28,6 @@ enum GuideTopic: String, CaseIterable, Identifiable {
         switch screen {
         case .life: self = .life
         case .habits: self = .habits
-        case .playbook: self = .playbook
         case .money: self = .money
         case .spending, .review: self = .spending
         case .transactions: self = .transactions
@@ -89,24 +87,6 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                 GuideEntry(
                     "Linked to Reminders",
                     "A habit can link to a daily repeat in Reminders. Ticking today in Compass ticks the reminder, and ticks you make on your phone are carried back. Every daily repeat gets a habit, 7 times a week; archive the habit to stop tracking it. You can tick any day back to the Sunday of the week a habit started."
-                )
-            ]
-        case .playbook:
-            [
-                GuideEntry(
-                    "What goes in it",
-                    "Things that work for you, so you don't figure them out twice: something you buy (what exactly, and where from), a routine with steps, or just a note. The list shows Today, your sizes (with a note for brand exceptions), then each area's entries; choose one to see it in full. Each entry's line says its size or how often it repeats, or that it's due or time to restock."
-                ),
-                GuideEntry(
-                    "Routines",
-                    "A routine's steps happen every day or on the weekdays you pick. A step that isn't today shows when it's next."),
-                GuideEntry(
-                    "Repeats",
-                    "Something done every so often, like cutting nails. It's due its interval after you last did it, or today if you never have. Each repeat can be a reminder in Reminders.",
-                    formula: "Next due = last done + interval"),
-                GuideEntry(
-                    "Today",
-                    "Every routine that doesn't repeat, plus each repeat due within 2 days, overdue first. A repeating routine shows when it's due. A routine with nothing today previews its next session by name, else how many steps it holds (\"7 steps tomorrow\")."
                 )
             ]
         case .money:
@@ -285,7 +265,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
                 ),
                 GuideEntry(
                     "Claude's changes",
-                    "Claude can keep up goals, reminders, habits, the Playbook, notes, the budget and categories, after asking you in the chat. Every change shows in Compass with undo. Synced balances and transactions' amounts are read-only, and nothing moves money."
+                    "Claude can keep up goals, reminders, habits, notes, the budget and categories, after asking you in the chat. Every change shows in Compass with undo. Synced balances and transactions' amounts are read-only, and nothing moves money."
                 )
             ]
         case .sync:

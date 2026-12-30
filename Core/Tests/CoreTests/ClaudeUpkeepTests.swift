@@ -28,22 +28,6 @@ import Testing
         #expect(refusal { _ = try ClaudeRules.editEvent(event, title: "Dentist", notes: nil) }?.contains("nothing") == true)
     }
 
-    // MARK: The Playbook
-
-    @Test func aDeletedEntryComesBackUnlessItsTitleIsTakenInItsArea() {
-        let tee = PlaybookEntry(area: "Clothes", kind: .pick, title: "Plain tee")
-        #expect(ClaudeRules.canRestoreDeleted(tee, among: []))
-        #expect(ClaudeRules.canRestoreDeleted(tee, among: [PlaybookEntry(area: "Gym", kind: .pick, title: "Plain tee")]))
-        #expect(!ClaudeRules.canRestoreDeleted(tee, among: [PlaybookEntry(area: "clothes", kind: .note, title: "plain tee")]))
-        #expect(!ClaudeRules.canRestoreDeleted(tee, among: [tee]))
-    }
-
-    @Test func aSizeIsRemovedByItsLabel() throws {
-        let sizes = PlaybookSizes(rows: [PlaybookSize(label: "Suit", value: "38S"), PlaybookSize(label: "Jeans", value: "31 × 32")])
-        #expect(try ClaudeRules.removeSize(sizes, label: "suit").rows.map(\.label) == ["Jeans"])
-        #expect(refusal { _ = try ClaudeRules.removeSize(sizes, label: "Shoes") }?.contains("Suit, Jeans") == true)
-    }
-
     // MARK: Habits
 
     let gym = Habit(title: "Gym", perWeek: 3, startedOn: Day(year: 2026, month: 9, day: 7), checkIns: [Day(year: 2026, month: 10, day: 26)])

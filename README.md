@@ -12,7 +12,7 @@ Everything stays on your Mac: no hosted service, no Compass account, no analytic
 - **Review.** New transactions wait for a quick look. Compass learns a category for each merchant, spots transfers between your own accounts, and offers to refile a merchant's other charges when you change one.
 - **Spending.** One flexible monthly budget beside fixed bills, a pace meter, twelve months of history, and a starting budget built from your past spending.
 - **Goals.** Net worth, account-group and financial-independence goals, each with a pace, a projection, and an optional reward when you reach it.
-- **Life.** The week's calendar, habit streaks, Reminders' lists for this week, admin and this quarter, a vision with yearly bets, a Playbook of routines and picks, and notes.
+- **Life.** The week's calendar, habit streaks, Reminders' lists for this week, admin and this quarter, a vision with yearly bets, and notes.
 - **Claude access (optional, off by default).** A local MCP endpoint lets Claude read your figures and, with your confirmation in the chat, make changes you can undo.
 
 | Spending | Goals | Life |

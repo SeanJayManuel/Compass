@@ -19,8 +19,7 @@ extension ClaudeTools {
     func agendaAnswer() throws -> [String: Any]? {
         guard
             let agenda = ReminderAgenda.life(
-                reminders, habits: try store.habits(), playbook: try store.playbook(),
-                today: today)
+                reminders, habits: try store.habits(), today: today)
         else { return nil }
         let lists = reminders.lists
         let listNames = Dictionary(uniqueKeysWithValues: lists.map { ($0.id, $0.title) })
@@ -45,17 +44,8 @@ extension ClaudeTools {
                 return row
             }
         }
-        // Playbook repeats due by tomorrow sit with them, ticked by done_playbook_entry.
-        let playbook = Playbook.dueForReminders(try store.playbook(), today: today).map { due -> [String: Any] in
-            var row: [String: Any] = [
-                "playbookEntry": due.entry.id.uuidString, "title": due.entry.title, "area": due.entry.area,
-                "due": iso(due.day), "repeat": ReminderRepeat(frequency: .daily, every: due.entry.repeatEveryDays ?? 1).text
-            ]
-            if due.day < today { row["overdue"] = true }
-            return row
-        }
         return [
-            "today": iso(today), "thisWeek": rows(agenda.thisWeek) + playbook, "everyDay": rows(agenda.everyDay),
+            "today": iso(today), "thisWeek": rows(agenda.thisWeek), "everyDay": rows(agenda.everyDay),
             "admin": rows(agenda.admin), "thisQuarter": rows(agenda.quarter, measured: true),
             "comingUp": rows(agenda.comingUp), "livingList": rows(agenda.livingList), "inboxToSort": agenda.inbox,
             // So Claude can reopen one (uncomplete_reminder).

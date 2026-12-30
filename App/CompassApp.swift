@@ -19,7 +19,6 @@ struct CompassApp: App {
     @State private var calendar: CalendarService
     @State private var claude: ClaudeEndpoint
     @State private var ticker: HabitTicker
-    private let playbookReminders: PlaybookReminders
 
     init() {
         let environment = DataEnvironment.current
@@ -55,7 +54,6 @@ struct CompassApp: App {
         _reminders = State(initialValue: reminders)
         _calendar = State(initialValue: calendar)
         _ticker = State(initialValue: HabitTicker(reminders: reminders))
-        playbookReminders = PlaybookReminders(container: container, reminders: reminders)
         _claude = State(
             initialValue: ClaudeEndpoint(
                 tools: ClaudeTools(

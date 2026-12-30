@@ -1,8 +1,7 @@
 import Foundation
 
 /// The rest of what Claude may keep up through chat (seam 31, full write
-/// coverage, Oct 31, 2026): events' titles and notes, deleting Playbook
-/// entries and sizes, editing, archiving and deleting habits and removing
+/// coverage, Oct 31, 2026): events' titles and notes, editing, archiving and deleting habits and removing
 /// check-ins, retiring goals and their rewards, pay, accounts' names and
 /// balances, and reminders moved, deleted and reopened. Each is checked as
 /// its screen checks it, and undo restores only what still holds Claude's change.
@@ -27,23 +26,6 @@ extension ClaudeRules {
             throw ClaudeRefusal("That's what \(event.title) already says; nothing to change.")
         }
         return edited
-    }
-
-    // MARK: The Playbook
-
-    /// A deleted entry comes back unless one of its title is in its area by then.
-    public static func canRestoreDeleted(_ entry: PlaybookEntry, among entries: [PlaybookEntry]) -> Bool {
-        !entries.contains { $0.id == entry.id || ($0.area.sameTitle(as: entry.area) && $0.title.sameTitle(as: entry.title)) }
-    }
-
-    /// Without the line of this label (ignoring case).
-    public static func removeSize(_ sizes: PlaybookSizes, label: String) throws -> PlaybookSizes {
-        var changed = sizes
-        guard let index = changed.rows.firstIndex(where: { $0.label.sameTitle(as: label) }) else {
-            throw ClaudeRefusal("No size called \(label). Sizes: \(sizes.rows.map(\.label).joined(separator: ", ")).")
-        }
-        changed.rows.remove(at: index)
-        return changed
     }
 
     // MARK: Habits

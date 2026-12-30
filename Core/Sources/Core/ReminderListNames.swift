@@ -6,7 +6,7 @@ import Foundation
 public struct ReminderListNames: Equatable, Sendable {
     /// What a list is for.
     public enum Role: String, CaseIterable, Sendable {
-        case week, admin, quarter, comingUp, living, inbox, repeats
+        case week, admin, quarter, comingUp, living, inbox
 
         /// Where a renamed list is kept in the preferences.
         public var key: String { "reminders.lists.\(rawValue)" }
@@ -20,7 +20,6 @@ public struct ReminderListNames: Equatable, Sendable {
             case .comingUp: "Coming up"
             case .living: "Living list"
             case .inbox: "Inbox"
-            case .repeats: "Playbook repeats"
             }
         }
 
@@ -33,7 +32,6 @@ public struct ReminderListNames: Equatable, Sendable {
             case .comingUp: "Deadlines in the next few months."
             case .living: "Shown with the vision."
             case .inbox: "Only counted, still to sort."
-            case .repeats: "Where the Playbook's repeating entries become reminders."
             }
         }
     }
@@ -44,15 +42,14 @@ public struct ReminderListNames: Equatable, Sendable {
     public var comingUp: [String]
     public var living: [String]
     public var inbox: [String]
-    public var repeats: [String]
 
     /// The names Compass looks for until they're changed.
     public static let standard = ReminderListNames(
         week: ["This Week"], admin: ["Admin", "Errands"], quarter: ["This Quarter"], comingUp: ["Coming Up", "Long Term"],
-        living: ["Living List"], inbox: ["Inbox"], repeats: ["Repetitive Tasks"])
+        living: ["Living List"], inbox: ["Inbox"])
 
     public init(
-        week: [String], admin: [String], quarter: [String], comingUp: [String], living: [String], inbox: [String], repeats: [String]
+        week: [String], admin: [String], quarter: [String], comingUp: [String], living: [String], inbox: [String]
     ) {
         self.week = week
         self.admin = admin
@@ -60,7 +57,6 @@ public struct ReminderListNames: Equatable, Sendable {
         self.comingUp = comingUp
         self.living = living
         self.inbox = inbox
-        self.repeats = repeats
     }
 
     /// The names saved in the preferences, the standard ones where none are.
@@ -83,7 +79,6 @@ public struct ReminderListNames: Equatable, Sendable {
             case .comingUp: comingUp
             case .living: living
             case .inbox: inbox
-            case .repeats: repeats
             }
         }
         set {
@@ -94,7 +89,6 @@ public struct ReminderListNames: Equatable, Sendable {
             case .comingUp: comingUp = newValue
             case .living: living = newValue
             case .inbox: inbox = newValue
-            case .repeats: repeats = newValue
             }
         }
     }

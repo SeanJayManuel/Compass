@@ -23,6 +23,10 @@ import Testing
     @Test func weekdaysListFromSunday() {
         // Compass numbers weekdays from Monday (0) to Sunday (6).
         #expect(Week.weekdays == [6, 0, 1, 2, 3, 4, 5])
+        // Mon Nov 2, Fri Oct 30 and Sun Nov 1, 2026.
+        #expect(Week.weekday(Day(year: 2026, month: 11, day: 2)) == 0)
+        #expect(Week.weekday(Day(year: 2026, month: 10, day: 30)) == 4)
+        #expect(Week.weekday(Day(year: 2026, month: 11, day: 1)) == 6)
         #expect(Week.sorted([0, 3, 6]) == [6, 0, 3])
     }
 

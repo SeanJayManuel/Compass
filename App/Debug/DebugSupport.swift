@@ -90,7 +90,6 @@
                 seedLife(container.mainContext)
                 seedPay(container.mainContext)
                 seedHabits(container.mainContext)
-                seedPlaybook(container.mainContext)
                 seedNotes(container.mainContext)
             }
         }
@@ -369,7 +368,7 @@
         /// Four made-up biweekly stubs ending last Thursday, none of them their.
         /// The latest Thursday before today (Thursday is weekday 3 counting Monday as 0).
         private static func lastPayday(_ today: Day) -> Day {
-            let back = (Playbook.weekday(today) - 3 + 7) % 7
+            let back = (Week.weekday(today) - 3 + 7) % 7
             return Day(ordinal: today.ordinal - (back == 0 ? 7 : back))
         }
 
@@ -462,61 +461,6 @@
                 Note(topic: "Life", title: "Weekends", body: "Keep Sundays unscheduled. Errands go on Saturday mornings.", updatedAt: .now - 14 * day)
             ]
             for note in notes where !existing.contains(note.title) { try? store.save(note) }
-        }
-
-        /// Sizes, picks and routines across a few areas, a workout split among
-        /// them, and a pick from the demo's Pharmacy so a restock line shows.
-        /// Entries are added by title, so older demo stores get new ones.
-        private static func seedPlaybook(_ context: ModelContext) {
-            let store = CompassStore(context: context)
-            let today = Day(.now, in: .current)
-            let existing = Set(((try? store.playbook()) ?? []).map(\.title))
-            if existing.isEmpty {
-                try? store.save(
-                    PlaybookSizes(
-                        rows: [
-                            PlaybookSize(label: "T-shirt", value: "M"), PlaybookSize(label: "Button-up", value: "15 / 34"),
-                            PlaybookSize(label: "Jeans", value: "31 × 32, slim"), PlaybookSize(label: "Suit", value: "38S · 32 waist"),
-                            PlaybookSize(label: "Shoes", value: "9"), PlaybookSize(label: "Socks", value: "L")
-                        ], note: "Everlane tees run small, take L. Suit trousers hemmed to 30.5\"."))
-            }
-            let entries = [
-                PlaybookEntry(
-                    area: "Clothes", kind: .pick, title: "Plain tee", detail: "Uniqlo Supima Cotton crew, white and black",
-                    source: "uniqlo.com", size: "M", notes: "Wash cold, hang dry, or it shrinks."),
-                PlaybookEntry(
-                    area: "Clothes", kind: .pick, title: "Jeans", detail: "Levi's 511 Slim, dark rinse", size: "31 × 32",
-                    notes: "The 512 tapers too much."),
-                PlaybookEntry(
-                    area: "Clothes", kind: .pick, title: "Everyday socks", detail: "Bombas ankle, black", size: "L",
-                    notes: "Replace them all at once so they match."),
-                PlaybookEntry(
-                    area: "Hair", kind: .routine, title: "Shower",
-                    steps: [
-                        PlaybookStep(text: "Shampoo, a small amount, scalp only", weekdays: [0, 3]),
-                        PlaybookStep(text: "Conditioner, ends only, 2 minutes"),
-                        PlaybookStep(text: "Rinse cool")
-                    ]),
-                PlaybookEntry(
-                    area: "Hair", kind: .pick, title: "Haircut", detail: "#2 sides, scissor top, keep length at the front",
-                    repeatEveryDays: 28, lastDone: Day(ordinal: today.ordinal - 20)),
-                PlaybookEntry(
-                    area: "Grooming", kind: .pick, title: "Nails", detail: "Straight across, file the corners",
-                    repeatEveryDays: 10, lastDone: Day(ordinal: today.ordinal - 9)),
-                PlaybookEntry(
-                    area: "Fitness", kind: .routine, title: "Workout split",
-                    notes: "Three sets of 8 to 10; add weight once all three reach 10.",
-                    steps: [
-                        PlaybookStep(text: "Push: bench, overhead press, dips", weekdays: [0]),
-                        PlaybookStep(text: "Pull: rows, pull-ups, curls", weekdays: [2]),
-                        PlaybookStep(text: "Legs: squats, Romanian deadlifts, calves", weekdays: [4])
-                    ]),
-                PlaybookEntry(
-                    area: "Fitness", kind: .pick, title: "Running shoes", detail: "Brooks Ghost", size: "9",
-                    notes: "Replace around 400 miles."),
-                PlaybookEntry(area: "Grooming", kind: .pick, title: "Deodorant", detail: "Native, unscented", source: "Pharmacy")
-            ]
-            for entry in entries where !existing.contains(entry.title) { try? store.save(entry) }
         }
 
         private static func seedGoals(_ context: ModelContext) {

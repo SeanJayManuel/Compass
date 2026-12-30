@@ -104,7 +104,6 @@ private struct ScreenView: View {
         case .transactions: TransactionsView().perfMark("screen.transactions")
         case .life: LifeOverview()
         case .habits: HabitsView()
-        case .playbook: PlaybookView()
         case .notes: NotesView()
         case .review: ReviewView().perfMark("screen.review")
         case .settings: SettingsView()

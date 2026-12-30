@@ -5,13 +5,12 @@ import SwiftUI
 /// The year at a glance: this week's calendar, then Reminders read by
 /// horizon (what's to do this week and admin, the quarter's goals and what's
 /// coming up, and the living list under the vision), with the habits (one for
-/// each daily reminder) under To do and the Playbook's today under the vision. Reminders holds the lists; Compass adds the habits, the
+/// each daily reminder) beside To do. Reminders holds the lists; Compass adds the habits, the
 /// quarter clock and money progress.
 struct LifeOverview: View {
     @Environment(\.modelContext) private var context
     @Environment(RemindersService.self) private var reminders
     @Query(sort: \HabitRecord.createdAt) private var habitRecords: [HabitRecord]
-    @Query(sort: \PlaybookEntryRecord.createdAt) private var playbookRecords: [PlaybookEntryRecord]
     @Environment(Navigator.self) private var navigator
     /// Read by `ReminderAgenda.life`; here so a change redraws.
     @AppStorage(RemindersLists.hiddenKey) private var hiddenLists: String?
@@ -24,7 +23,7 @@ struct LifeOverview: View {
     var body: some View {
         let habits = habitRecords.compactMap(\.habit).filter { !$0.archived }
         let quarter = Quarter(today)
-        let agenda = ReminderAgenda.life(reminders, habits: habits, playbook: playbookRecords.compactMap(\.entry), today: today)
+        let agenda = ReminderAgenda.life(reminders, habits: habits, today: today)
 
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {

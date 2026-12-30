@@ -2,7 +2,7 @@ import Foundation
 
 /// What a search result is, in the order the ⌘K panel lists its groups.
 public enum SearchKind: Int, CaseIterable, Comparable, Sendable {
-    case account, category, goal, habit, playbook, note, transaction
+    case account, category, goal, habit, note, transaction
 
     public static func < (a: SearchKind, b: SearchKind) -> Bool { a.rawValue < b.rawValue }
 }

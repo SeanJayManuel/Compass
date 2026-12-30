@@ -54,7 +54,6 @@ final class SearchCache {
         let kinds = context.all(CategoryKindRecord.self)
         let goals = context.all(GoalRecord.self)
         let habits = context.all(HabitRecord.self).compactMap(\.habit)
-        let entries = context.all(PlaybookEntryRecord.self).compactMap(\.entry)
         let notes = context.all(NoteRecord.self).compactMap(\.note)
 
         // Transactions a batch at a time, so their models never all sit in
@@ -86,7 +85,6 @@ final class SearchCache {
             SearchItem(kind: .goal, id: $0.id.uuidString, title: $0.name, inactive: $0.statusRaw == "retired")
         }
         found += habits.map { SearchItem(kind: .habit, id: $0.id.uuidString, title: $0.title, inactive: $0.archived) }
-        found += entries.map { SearchItem(kind: .playbook, id: $0.id.uuidString, title: $0.title, detail: $0.area) }
         found += notes.map { SearchItem(kind: .note, id: $0.id.uuidString, title: $0.title, detail: "\($0.topic) · \($0.body)") }
 
         found += transactions

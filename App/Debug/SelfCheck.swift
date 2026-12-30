@@ -146,29 +146,29 @@
             return failures
         }
 
-        /// The Playbook survives a migration to a schema with more models, and a
-        /// build missing one of the store's models refuses it and leaves it alone.
+        /// What was saved in the removed Playbook survives a migration to a
+        /// schema with more models and stays in backups, and a build missing one of the store's models refuses it and leaves it alone.
         private static func runStoreGuardCheck(in folder: URL, check: (String, Bool, String) -> Void) {
             let url = folder.appending(path: "Migration.store")
             let entry = PlaybookEntry(area: "Clothes", kind: .pick, title: "Plain tee", source: "example.com", size: "S")
             let sizes = PlaybookSizes(rows: [PlaybookSize(label: "Jeans", value: "31 × 31")], note: "Runs large")
             func playbook() throws -> ([PlaybookEntry], PlaybookSizes) {
                 let container = try CompassStore.container(at: url)
-                let store = CompassStore(context: container.mainContext)
-                return (try store.playbook(), try store.playbookSizes())
+                let backup = try CompassStore(context: container.mainContext).backupBundle()
+                return (backup.playbook, backup.sizes)
             }
             do {
                 do {
                     // An older build, before pay.
                     let older = CompassStore.models.without(PaystubRecord.self, PayProfileRecord.self)
                     let container = try CompassStore.container(at: url, models: older)
-                    let store = CompassStore(context: container.mainContext)
-                    try store.save(entry)
-                    try store.save(sizes)
+                    container.mainContext.insert(PlaybookEntryRecord(entry))
+                    container.mainContext.insert(PlaybookSizesRecord(sizes))
+                    try container.mainContext.save()
                 }
                 let (entries, kept) = try playbook()
                 check(
-                    "the Playbook survives a migration that adds models",
+                    "saved Playbook entries survive a migration that adds models",
                     entries.map(\.title) == ["Plain tee"] && kept == sizes, "\(entries.count) entries")
                 check("a store from this build opens again", (try? playbook()) != nil, "")
 
@@ -184,7 +184,7 @@
                     refused == ["PlaybookEntryRecord", "PlaybookSizesRecord"], refused.joined(separator: ", "))
                 let (after, keptAfter) = try playbook()
                 check(
-                    "refusing leaves the Playbook in the store", after.map(\.title) == ["Plain tee"] && keptAfter == sizes,
+                    "refusing leaves the Playbook's entries in the store", after.map(\.title) == ["Plain tee"] && keptAfter == sizes,
                     "\(after.count) entries")
             } catch {
                 check("no unexpected error in store guard check", false, "\(error)")

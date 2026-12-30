@@ -16,17 +16,15 @@ enum RemindersLists {
 
 extension ReminderAgenda {
     /// The agenda as the Life overview reads it: hidden lists left out, and
-    /// reminders a habit or the Playbook stands in for. Nil without access.
+    /// reminders a habit stands in for. Nil without access.
     @MainActor static func life(
-        _ service: RemindersService, habits: [Habit], playbook: [PlaybookEntry],
-        today: Day
+        _ service: RemindersService, habits: [Habit], today: Day
     ) -> ReminderAgenda? {
         guard service.access == .granted else { return nil }
         let hidden = RemindersLists.hidden(UserDefaults.standard.string(forKey: RemindersLists.hiddenKey), lists: service.lists)
         return ReminderAgenda(
             reminders: service.reminders, lists: service.lists, hidden: hidden,
-            linked: HabitReminderLink.linkedIDs(habits, reminders: service.reminders)
-                .union(PlaybookReminderLink.linkedIDs(playbook)), today: today)
+            linked: HabitReminderLink.linkedIDs(habits, reminders: service.reminders), today: today)
     }
 }
 

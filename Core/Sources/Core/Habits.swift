@@ -12,8 +12,14 @@ public struct Week: Hashable, Comparable, Codable, Sendable {
     }
 
     /// Weekdays as Compass numbers them (0 is Monday, 6 Sunday, as stored
-    /// on Playbook steps and repeats) in the order a week runs: Sunday first.
+    /// on repeats) in the order a week runs: Sunday first.
     public static let weekdays = [6, 0, 1, 2, 3, 4, 5]
+
+    /// A day's weekday number: 0 for Monday through 6 for Sunday.
+    public static func weekday(_ day: Day) -> Int {
+        // Day 0 (Jan 1, 2001) was a Monday.
+        ((day.ordinal % 7) + 7) % 7
+    }
 
     /// Weekday numbers in week order, Sunday first.
     public static func sorted(_ days: some Sequence<Int>) -> [Int] {

@@ -35,7 +35,7 @@ Manual entries, Claude's writes ────────────────
 
 ## Life and Apple services
 
-Apple Reminders and Calendar own their data. `App/Reminders/` reads them live through EventKit; Compass stores only links and settings around them (a habit linked to a daily reminder, a quarter goal's money target, the Playbook's repeating entries). Lists get their jobs by name (`Core/ReminderListNames`: the standard names, or the ones typed in Settings › Data). Sandbox runs (`--sandbox`) use made-up reminders and events and never touch EventKit.
+Apple Reminders and Calendar own their data. `App/Reminders/` reads them live through EventKit; Compass stores only links and settings around them (a habit linked to a daily reminder, a quarter goal's money target). Lists get their jobs by name (`Core/ReminderListNames`: the standard names, or the ones typed in Settings › Data). Sandbox runs (`--sandbox`) use made-up reminders and events and never touch EventKit.
 
 ## Claude access
 

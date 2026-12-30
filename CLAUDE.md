@@ -25,17 +25,17 @@ A personal, local-first Mac app for net worth, accounts, goals, spending and a L
   - Goals: `Goal`, `GoalProgress`, `GoalAttention`, `GoalLifecycle`, `GoalFunding`
   - Pay: `Pay`
   - Spending: `Transaction`, `Spending`, `Splits`, `FlexBudget`, `BudgetSchedule`, `CategoryRules`, `MerchantWordings`, `CategoryGuess`, `TransactionSearch`, `QuickSearch` (⌘K), `MerchantDomain` (logos), `PendingDecisions` (Review's undo)
-  - Life: `LifeGoals`, `Habits`, `HabitTrends`, `HabitReminderLink`, `WeeklyReview`, `ReminderAgenda`, `ReminderListNames`, `ReminderRepeat`, `CalendarWeek`, `FreeTime`, `Playbook`, `PlaybookPurchases`, `PlaybookReminderLink`
+  - Life: `LifeGoals`, `Habits`, `HabitTrends`, `HabitReminderLink`, `WeeklyReview`, `ReminderAgenda`, `ReminderListNames`, `ReminderRepeat`, `CalendarWeek`, `FreeTime`
   - Notes: `Notes`
-  - Other: `StoreGuard`, `LockPolicy`, `ClaudeChanges`, `ClaudeUpkeep` and `EventCalendars` (what Claude may change, which calendar, and undo), `SyntheticData`
+  - Other: `StoreGuard`, `Playbook` (removed screen's saved data), `LockPolicy`, `ClaudeChanges`, `ClaudeUpkeep` and `EventCalendars` (what Claude may change, which calendar, and undo), `SyntheticData`
 - **`App/`** — the SwiftUI app. `CompassApp.swift` is the entry point, with `RootView`, `Navigation` (screens) and `AppCommands` beside it; debug launch arguments are parsed in `Debug/DebugSupport.swift`.
   - `Store/` — SwiftData records (`*Record(s)`), `CompassStore` (and `+Transactions`), `NetWorthCache`, `PayCache` (paychecks) and `SearchCache` (what ⌘K searches), read off the main thread, `BackupExport`
-  - `Claude/` — `ClaudeEndpoint` (MCP over localhost), `ClaudeTools` (the `ClaudeTool` registry), `ClaudeReadTools` and Money/Pay/Life (reads), `ClaudeChangeTools` and other `Claude*Tools` (writes, undo), `ClaudeAccess`. `Sync/` — `SyncService`, `Keychain`. `Lock/` — `AppLock`, `LockView`. `Reminders/` — `RemindersService`, `PlaybookReminders`, `CalendarService` (EventKit)
+  - `Claude/` — `ClaudeEndpoint` (MCP over localhost), `ClaudeTools` (the `ClaudeTool` registry), `ClaudeReadTools` and Money/Pay/Life (reads), `ClaudeChangeTools` and other `Claude*Tools` (writes, undo), `ClaudeAccess`. `Sync/` — `SyncService`, `Keychain`. `Lock/` — `AppLock`, `LockView`. `Reminders/` — `RemindersService`, `CalendarService` (EventKit)
   - `Design/` — `Tokens`, `Theme` (palette, accents), `Components`, `MerchantLogos`, `HabitIcon`, and the icon, avatar and amount helpers
   - `Views/` — top-level screens: `MoneyOverview`, `GoalsView`, `SpendingView`, `TransactionsView` (and `TransactionFilters`), `NotesView`, `SettingsView`, plus `AppFrame` (sidebar and top bar), `TopBarActions` (screen controls, ⋯ menu), `QuickSearchPanel` (⌘K), `ReviewView`, `ReviewDetails` and `ReviewUndo`, `Sheets`, `GoalEditor`, `MilestoneRows`, `TransactionDays`, `TransactionPanels`
   - `Views/NetWorth/` — `NetWorthView` and its charts. `Views/Accounts/` — `AccountsBreakdown` (expandable class rows) and history panels. `Views/Goals/` — `GoalList`, `GoalDetailView`, `GoalHistoryChart`, `GoalReading`
   - `Views/Spending/` — budget sheet (`BudgetSheetView` and a file per part) and editor, categories, `MonthTransactions`, `SpendingOverTime`, `CategoryCharges`
-  - `Views/Life/` — `LifeOverview`, `WeekBand` (This week), `RemindersGlance` (To do), `HabitViews`, `HabitTicker`, `HabitsView`, `PlaybookView` and `PlaybookEditor`, `VisionEditor`
+  - `Views/Life/` — `LifeOverview`, `WeekBand` (This week), `RemindersGlance` (To do), `HabitViews`, `HabitTicker`, `HabitsView`, `VisionEditor`
   - `Views/Settings/` — one file per tab (Appearance, Profile, Pay, Security, Data, `HowItWorksSettings`), `Guide` (How it works) and `BackupWriter`
   - `Debug/` — `DebugSupport`, `SelfCheck`, `Snapshots`, `Perf` (debug builds only)
 - **`App/Fonts/`** — Geist, Spectral, Geist Serif and Public Sans (OFL; see `THIRD_PARTY.md`).

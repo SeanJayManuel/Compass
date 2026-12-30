@@ -88,7 +88,6 @@ private struct Rail: View {
                     RailGroup(title: "Life") {
                         RailRow(screen: .life)
                         RailRow(screen: .habits)
-                        RailRow(screen: .playbook)
                     }
                     RailGroup(title: "Money") {
                         RailRow(screen: .money)

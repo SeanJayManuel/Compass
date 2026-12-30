@@ -15,8 +15,6 @@ enum Screen: Hashable {
     case life
     /// How consistent each habit has been, day by day.
     case habits
-    /// What works for them: sizes, things they rebuy, routines.
-    case playbook
     /// Their rules and reasons, kept for Claude.
     case notes
     case settings
@@ -39,7 +37,6 @@ enum Screen: Hashable {
         case .spending: "Spending"
         case .transactions: "Transactions"
         case .habits: "Habits"
-        case .playbook: "Playbook"
         case .notes: "Notes"
         case .settings: "Settings"
         }
@@ -53,7 +50,6 @@ enum Screen: Hashable {
         case .spending: "cart"
         case .transactions: "list.bullet.rectangle"
         case .habits: "flame"
-        case .playbook: "book.closed"
         case .notes: "note.text"
         case .settings: "slider.horizontal.3"
         }
@@ -63,7 +59,7 @@ enum Screen: Hashable {
     var section: String {
         switch self {
         case .money, .goals, .spending, .transactions, .review: "Money"
-        case .life, .habits, .playbook: "Life"
+        case .life, .habits: "Life"
         case .notes: "Context"
         case .settings: "Compass"
         }
@@ -74,7 +70,7 @@ enum Screen: Hashable {
     var isMoney: Bool {
         switch self {
         case .money, .goals, .spending, .transactions, .review: true
-        case .life, .habits, .playbook, .notes, .settings: false
+        case .life, .habits, .notes, .settings: false
         }
     }
 }
@@ -95,7 +91,6 @@ final class Navigator {
     var spendingAction: SpendingAction?
     var newGoalRequest = 0
     var newHabitRequest = 0
-    var newPlaybookRequest = 0
     var newNoteRequest = 0
     /// Review publishes counts; the frame requests its existing batch actions.
     var reviewConfirmableCount = 0
@@ -103,7 +98,7 @@ final class Navigator {
     var reviewConfirmRequest = 0
     var reviewConfirmAllRequest = 0
 
-    static let order: [Screen] = [.review, .life, .habits, .playbook, .money, .spending, .transactions, .goals, .notes, .settings]
+    static let order: [Screen] = [.review, .life, .habits, .money, .spending, .transactions, .goals, .notes, .settings]
 
     func open(goal id: UUID) {
         goalToOpen = id

@@ -25,7 +25,7 @@ final class ClaudeTools {
             contributions are null, not zero. An account's first balance when it's linked is an opening balance, money that \
             was already theirs: net worth changes, monthly changes and goal pace leave it out. Claude can keep up goals (create, change, \
             retire, rewards, also on a This Quarter reminder with a target; never deleted), reminders (add, edit with repeats, move, tick, reopen, delete), habits and check-ins, the vision and \
-            this year's bets, the Playbook, notes, pay settings and expected bonuses and vests, accounts' names and archiving and \
+            this year's bets, notes, pay settings and expected bonuses and vests, accounts' names and archiving and \
             manual accounts (create, balances), merchant rules and categories (create, rename, merge), transactions added to a \
             manual account and split into categories, a transaction's note, one-off and reimbursable flags and category (what's owed back isn't counted as spending), the budget (set_budget_amount, set_budget_role), and events: created (optionally repeating) in the Compass calendar or any other the calendar tool marks writable \
             (deleting only the ones it made, on whichever calendar), and moved, edited or moved to another writable calendar on any calendar Compass reads once \(owner) has said yes to that change. Synced balances and balance history, transactions' amounts, dates and merchants, and sync are \

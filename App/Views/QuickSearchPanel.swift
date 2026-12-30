@@ -84,7 +84,7 @@ struct QuickSearchPanel: View {
                 HStack(spacing: Spacing.s) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(Palette.inkSecondary)
-                    TextField("Accounts, categories, goals, habits, Playbook, notes, transactions", text: $text)
+                    TextField("Accounts, categories, goals, habits, notes, transactions", text: $text)
                         .textFieldStyle(.plain)
                         .font(Typeface.body)
                         .focused($focused)
@@ -223,7 +223,6 @@ struct QuickSearchPanel: View {
         case .goal:
             if let id = UUID(uuidString: item.id) { navigator.open(goal: id) } else { navigator.screen = .goals }
         case .habit: navigator.screen = .habits
-        case .playbook: navigator.screen = .playbook
         case .note: navigator.screen = .notes
         case .transaction:
             navigator.transactionSearch = item.title
@@ -254,7 +253,6 @@ extension SearchKind {
         case .category: "Categories"
         case .goal: "Goals"
         case .habit: "Habits"
-        case .playbook: "Playbook"
         case .note: "Notes"
         case .transaction: "Transactions"
         }
@@ -266,7 +264,6 @@ extension SearchKind {
         case .category: "tag"
         case .goal: "scope"
         case .habit: "flame"
-        case .playbook: "book.closed"
         case .note: "note.text"
         case .transaction: "list.bullet.rectangle"
         }
