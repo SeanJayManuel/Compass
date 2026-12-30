@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Where am I? As the Workbench draft, card for card:
 /// net worth with asset allocation beside it, the Accounts by class, then
-/// three tiles: flexible left this month, goals, and what's waiting on them.
+/// two tiles: flexible left this month and goals.
 struct MoneyOverview: View {
     @Environment(NetWorthCache.self) private var cache
     @Query(sort: \GoalRecord.createdAt) private var goalRecords: [GoalRecord]
@@ -50,7 +50,7 @@ struct MoneyOverview: View {
 
                 AccountsBreakdown(today: today)
 
-                // Three tiles, side by side when there's room.
+                // Two tiles, side by side when there's room.
                 if wide {
                     HStack(alignment: .top, spacing: Spacing.m) { tiles }
                         .fixedSize(horizontal: false, vertical: true)
@@ -82,7 +82,6 @@ struct MoneyOverview: View {
     @ViewBuilder private var tiles: some View {
         FlexibleTile(today: today)
         GoalsTile(today: cache.today)
-        WaitingTile()
     }
 
     #if DEBUG
@@ -311,33 +310,6 @@ private struct GoalsTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens Goals")
-    }
-}
-
-/// What's waiting on them in Review. Opens it.
-private struct WaitingTile: View {
-    @Environment(Navigator.self) private var navigator
-    @Query(filter: #Predicate<TransactionRecord> { $0.reviewPending == true || $0.category == nil })
-    private var waiting: [TransactionRecord]
-
-    var body: some View {
-        let unfiled = waiting.filter { $0.category == nil }.count
-        VStack(alignment: .leading, spacing: Spacing.s) {
-            TileHeader(symbol: "tray", title: "Waiting on you")
-            Text(waiting.isEmpty ? "All caught up" : "\(waiting.count) to review")
-                .font(Typeface.section).foregroundStyle(Palette.ink)
-            if !waiting.isEmpty {
-                Text(unfiled == 0 ? "New transactions to confirm" : "\(unfiled) without a category")
-                    .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .card(padding: Spacing.m)
-        .contentShape(.rect)
-        .onTapGesture { navigator.screen = .review }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Opens Review")
     }
 }
 
