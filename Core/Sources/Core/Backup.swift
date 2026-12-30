@@ -19,8 +19,6 @@ public struct BackupBundle: Hashable, Codable, Sendable {
     public var vision: String
     /// Quarter reminders followed by a number; the reminders themselves stay in Reminders.
     public var reminderMeasures: [ReminderMeasure]
-    public var playbook: [PlaybookEntry]
-    public var sizes: PlaybookSizes
     public var yearlyBets: [YearlyBets]
     /// What was read from their paystubs (never the files), and how they've paid.
     public var paystubs: [Paystub]
@@ -33,7 +31,7 @@ public struct BackupBundle: Hashable, Codable, Sendable {
         goals: [Goal], budget: BudgetSchedule?, categoryRules: [String: String] = [:],
         categoryKinds: [String: CategoryKind] = [:], lifeGoals: [LifeGoal], habits: [Habit], list: [ListItem],
         vision: String, reminderMeasures: [ReminderMeasure] = [],
-        playbook: [PlaybookEntry] = [], sizes: PlaybookSizes = PlaybookSizes(), yearlyBets: [YearlyBets] = [],
+        yearlyBets: [YearlyBets] = [],
         paystubs: [Paystub] = [], pay: PayProfile = PayProfile(), notes: [Note] = []
     ) {
         self.exportedAt = exportedAt
@@ -49,8 +47,6 @@ public struct BackupBundle: Hashable, Codable, Sendable {
         self.list = list
         self.vision = vision
         self.reminderMeasures = reminderMeasures
-        self.playbook = playbook
-        self.sizes = sizes
         self.yearlyBets = yearlyBets
         self.paystubs = paystubs
         self.pay = pay
@@ -60,7 +56,8 @@ public struct BackupBundle: Hashable, Codable, Sendable {
 
 extension BackupBundle {
     /// Older backups, written before quarter reminders could follow a number,
-    /// the Playbook, yearly bets, pay or notes, read back with none.
+    /// yearly bets, pay or notes, read back with none. The Playbook in ones
+    /// from before it was removed is left out.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decode(Int.self, forKey: .version)
@@ -77,8 +74,6 @@ extension BackupBundle {
         list = try container.decode([ListItem].self, forKey: .list)
         vision = try container.decode(String.self, forKey: .vision)
         reminderMeasures = try container.decodeIfPresent([ReminderMeasure].self, forKey: .reminderMeasures) ?? []
-        playbook = try container.decodeIfPresent([PlaybookEntry].self, forKey: .playbook) ?? []
-        sizes = try container.decodeIfPresent(PlaybookSizes.self, forKey: .sizes) ?? PlaybookSizes()
         yearlyBets = try container.decodeIfPresent([YearlyBets].self, forKey: .yearlyBets) ?? []
         paystubs = try container.decodeIfPresent([Paystub].self, forKey: .paystubs) ?? []
         pay = try container.decodeIfPresent(PayProfile.self, forKey: .pay) ?? PayProfile()

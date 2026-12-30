@@ -78,15 +78,6 @@ import Testing
             budget: BudgetSchedule(BudgetPlan(flexibleBudget: 1800)), categoryRules: ["chipotle": "Restaurants"],
             categoryKinds: ["Paychecks": .income], lifeGoals: [], habits: [], list: [], vision: "Rested",
             reminderMeasures: [ReminderMeasure(reminderID: "x", title: "$50k net worth", measure: .netWorth, target: 50_000)],
-            playbook: [
-                PlaybookEntry(
-                    area: "Hair", kind: .routine, title: "Shower",
-                    steps: [PlaybookStep(text: "Shampoo", weekdays: [0, 3]), PlaybookStep(text: "Conditioner")]),
-                PlaybookEntry(
-                    area: "Grooming", kind: .pick, title: "Nails", repeatEveryDays: 10,
-                    lastDone: Day(year: 2026, month: 10, day: 22))
-            ],
-            sizes: PlaybookSizes(rows: [PlaybookSize(label: "Suit", value: "38S")], note: "Everlane tees run small"),
             yearlyBets: [YearlyBets(year: 2026, bets: ["Gym consistency", "Career progress"])],
             paystubs: [try Paystub.parse(sampleStubText)],
             pay: {
@@ -107,7 +98,7 @@ import Testing
 }
 
 /// Backups written before quarter reminders could follow a number, or before
-/// the Playbook or notes, still read back, with none.
+/// notes, still read back, with none; the removed Playbook's data is ignored.
 @Suite struct BackupReminderMeasureCompatibilityTests {
     @Test func aBackupWithoutMoneyLinksReadsBackWithNone() throws {
         let bundle = BackupBundle(
@@ -115,8 +106,8 @@ import Testing
             transactions: [], goals: [], budget: nil, lifeGoals: [], habits: [], list: [], vision: "")
         var object = try JSONSerialization.jsonObject(with: Backup.json(bundle)) as! [String: Any]
         object.removeValue(forKey: "reminderMeasures")
-        object.removeValue(forKey: "playbook")
-        object.removeValue(forKey: "sizes")
+        object["playbook"] = [["title": "Nails", "area": "Grooming", "kind": "pick"]]
+        object["sizes"] = ["rows": [["label": "Suit", "value": "38S"]], "note": ""]
         object.removeValue(forKey: "yearlyBets")
         object.removeValue(forKey: "paystubs")
         object.removeValue(forKey: "pay")

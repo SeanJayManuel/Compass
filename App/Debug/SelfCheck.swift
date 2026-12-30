@@ -146,46 +146,49 @@
             return failures
         }
 
-        /// What was saved in the removed Playbook survives a migration to a
-        /// schema with more models and stays in backups, and a build missing one of the store's models refuses it and leaves it alone.
+        /// Notes survive a migration to a schema with more models; a build
+        /// missing one of the store's models refuses it and leaves it alone,
+        /// unless the model was retired, which drops it and nothing else.
         private static func runStoreGuardCheck(in folder: URL, check: (String, Bool, String) -> Void) {
             let url = folder.appending(path: "Migration.store")
-            let entry = PlaybookEntry(area: "Clothes", kind: .pick, title: "Plain tee", source: "example.com", size: "S")
-            let sizes = PlaybookSizes(rows: [PlaybookSize(label: "Jeans", value: "31 × 31")], note: "Runs large")
-            func playbook() throws -> ([PlaybookEntry], PlaybookSizes) {
-                let container = try CompassStore.container(at: url)
-                let backup = try CompassStore(context: container.mainContext).backupBundle()
-                return (backup.playbook, backup.sizes)
+            let note = Note(topic: "Life", title: "Weekends", body: "Keep Sundays free.", updatedAt: Date(timeIntervalSince1970: 1_792_400_000))
+            func saved(models: [any PersistentModel.Type] = CompassStore.models, retired: Set<String> = []) throws -> ([Note], String) {
+                let container = try CompassStore.container(at: url, models: models, retired: retired)
+                return try withExtendedLifetime(container) {
+                    let store = CompassStore(context: container.mainContext)
+                    return (try store.notes(), try store.vision())
+                }
             }
             do {
                 do {
                     // An older build, before pay.
                     let older = CompassStore.models.without(PaystubRecord.self, PayProfileRecord.self)
                     let container = try CompassStore.container(at: url, models: older)
-                    container.mainContext.insert(PlaybookEntryRecord(entry))
-                    container.mainContext.insert(PlaybookSizesRecord(sizes))
-                    try container.mainContext.save()
+                    try withExtendedLifetime(container) {
+                        let store = CompassStore(context: container.mainContext)
+                        try store.save(note)
+                        try store.saveVision("Rested")
+                    }
                 }
-                let (entries, kept) = try playbook()
-                check(
-                    "saved Playbook entries survive a migration that adds models",
-                    entries.map(\.title) == ["Plain tee"] && kept == sizes, "\(entries.count) entries")
-                check("a store from this build opens again", (try? playbook()) != nil, "")
+                check("a store survives a migration that adds models", try saved() == ([note], "Rested"), "")
+                check("a store from this build opens again", (try? saved()) != nil, "")
 
-                let beforePlaybook = CompassStore.models.without(PlaybookEntryRecord.self, PlaybookSizesRecord.self)
+                let beforeNotes = CompassStore.models.without(NoteRecord.self)
                 var refused: [String] = []
                 do {
-                    _ = try CompassStore.container(at: url, models: beforePlaybook)
+                    _ = try CompassStore.container(at: url, models: beforeNotes)
                 } catch let error as CompassStore.Refused {
                     refused = error.unknown
                 }
-                check(
-                    "a build from before the Playbook refuses the store",
-                    refused == ["PlaybookEntryRecord", "PlaybookSizesRecord"], refused.joined(separator: ", "))
-                let (after, keptAfter) = try playbook()
-                check(
-                    "refusing leaves the Playbook's entries in the store", after.map(\.title) == ["Plain tee"] && keptAfter == sizes,
-                    "\(after.count) entries")
+                check("a build missing a model refuses the store", refused == ["NoteRecord"], refused.joined(separator: ", "))
+                check("refusing leaves it in the store", try saved() == ([note], "Rested"), "")
+
+                do {
+                    let container = try CompassStore.container(at: url, models: beforeNotes, retired: ["NoteRecord"])
+                    let vision = try withExtendedLifetime(container) { try CompassStore(context: container.mainContext).vision() }
+                    check("a store with a retired model opens and keeps the rest", vision == "Rested", vision)
+                }
+                check("a retired model's records are dropped", try saved() == ([], "Rested"), "")
             } catch {
                 check("no unexpected error in store guard check", false, "\(error)")
             }

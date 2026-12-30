@@ -53,13 +53,13 @@ struct CompassStore {
         AccountRecord.self, SnapshotRecord.self, SyncRunRecord.self, GoalRecord.self,
         TransactionRecord.self, CategoryRuleRecord.self, CategoryKindRecord.self, BudgetRecord.self,
         LifeGoalRecord.self, ListItemRecord.self, VisionRecord.self, HabitRecord.self,
-        ReminderMeasureRecord.self, ClaudeActivityRecord.self, PlaybookEntryRecord.self, PlaybookSizesRecord.self,
+        ReminderMeasureRecord.self, ClaudeActivityRecord.self,
         YearlyBetsRecord.self, PaystubRecord.self, PayProfileRecord.self, NoteRecord.self
     ]
 
     /// Models and fields removed on purpose ("Model" or "Model.field"), which
-    /// opening an older store may drop.
-    static let retired: Set<String> = []
+    /// opening an older store may drop: the Playbook's (Dec 30, 2026).
+    static let retired: Set<String> = ["PlaybookEntryRecord", "PlaybookSizesRecord"]
 
     /// The store holds models or fields this build doesn't know: it's older
     /// than the data, and opening the store would delete them.
@@ -73,7 +73,9 @@ struct CompassStore {
 
     /// Opens the store, refusing (without touching it) when it holds models or
     /// fields `models` doesn't, and records what this build knows beside it.
-    static func container(at url: URL, models: [any PersistentModel.Type] = models) throws -> ModelContainer {
+    static func container(
+        at url: URL, models: [any PersistentModel.Type] = models, retired: Set<String> = retired
+    ) throws -> ModelContainer {
         let schema = Schema(models)
         let known = shape(of: schema)
         let unknown = StoreGuard.unknown(in: storedShape(at: url), known: known, retired: retired)

@@ -579,6 +579,12 @@ public struct ClaudeEvent: Hashable, Codable, Sendable {
     }
 }
 
+/// What a logged change held for a feature since removed. It reads back from
+/// whatever was saved, keeping none of it, so the log's line still shows.
+public struct RemovedData: Hashable, Codable, Sendable {
+    public init() {}
+}
+
 /// One change, with what was there before.
 public enum ClaudeChange: Hashable, Codable, Sendable {
     case goalCreated(Goal)
@@ -595,15 +601,15 @@ public enum ClaudeChange: Hashable, Codable, Sendable {
     case eventCreated(ClaudeEvent)
     case eventMoved(before: ClaudeEvent, after: ClaudeEvent)
     case eventDeleted(ClaudeEvent)
-    case playbookAdded(PlaybookEntry)
-    case playbookEdited(before: PlaybookEntry, after: PlaybookEntry)
-    case sizesEdited(before: PlaybookSizes, after: PlaybookSizes)
+    case playbookAdded(RemovedData)
+    case playbookEdited(before: RemovedData, after: RemovedData)
+    case sizesEdited(before: RemovedData, after: RemovedData)
     case noteAdded(Note)
     case noteEdited(before: Note, after: Note)
     case noteDeleted(Note)
     // Full write coverage (Oct 31, 2026).
     case eventEdited(before: ClaudeEvent, after: ClaudeEvent)
-    case playbookDeleted(PlaybookEntry)
+    case playbookDeleted(RemovedData)
     case habitEdited(before: Habit, after: Habit)
     case habitDeleted(Habit)
     case checkInRemoved(habitID: UUID, title: String, day: Day)

@@ -36,8 +36,6 @@ extension CompassStore {
             list: try context.fetch(FetchDescriptor<ListItemRecord>()).map(\.item),
             vision: try context.fetch(FetchDescriptor<VisionRecord>()).first?.text ?? "",
             reminderMeasures: try context.fetch(FetchDescriptor<ReminderMeasureRecord>()).compactMap(\.link),
-            playbook: try context.fetch(FetchDescriptor<PlaybookEntryRecord>(sortBy: [SortDescriptor(\.createdAt)])).compactMap(\.entry),
-            sizes: try context.fetch(FetchDescriptor<PlaybookSizesRecord>()).first?.sizes ?? PlaybookSizes(),
             yearlyBets: try context.fetch(FetchDescriptor<YearlyBetsRecord>(sortBy: [SortDescriptor(\.year)])).map(\.bets),
             paystubs: try context.fetch(FetchDescriptor<PaystubRecord>(sortBy: [SortDescriptor(\.depositOrdinal)])).compactMap(\.stub),
             pay: try context.fetch(FetchDescriptor<PayProfileRecord>()).first?.profile ?? PayProfile(),
