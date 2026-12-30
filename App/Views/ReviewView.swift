@@ -8,7 +8,9 @@ import SwiftUI
 /// (for that merchant always, or just this one); this month's money moved to
 /// accounts Compass can't see waits to be filed as a transfer or not. Every
 /// decision, a changed category too, waits five seconds with Undo before it's saved (seam 48), and
-/// anything still waiting is saved on leaving the page or quitting.
+/// anything still waiting is saved on leaving the page or quitting. A decided row
+/// leaves and the next takes its place, so a list clears without moving the
+/// pointer; nothing else moves the rows (`ReviewUndo` floats over the page).
 struct ReviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(Navigator.self) private var navigator
@@ -29,11 +31,20 @@ struct ReviewView: View {
     @State private var pending = PendingDecisions()
     /// Each waiting decision's transaction and the words its row says.
     @State private var decidedRows: [UUID: (transaction: Core.Transaction, words: String)] = [:]
+    /// Saved, but still in `toReview`, which hears of a save a moment later;
+    /// without this the row flashes back into the list.
+    @State private var saved: Set<UUID> = []
     @State private var log: [Decided] = []
     @State private var picked: Set<UUID> = []
     @State private var oneSided: [Core.Transaction] = []
     @State private var refiling = Refiling()
-    @State private var now = Date.now
+    /// How far down the page the window reaches; not observed, so scrolling redraws nothing.
+    @State private var reach = Reach()
+    /// Keeps the page this tall as rows leave: a page scrolled near its end
+    /// would otherwise shrink and slide the rows out from under the pointer.
+    @State private var held: CGFloat = 0
+
+    private final class Reach { var bottom: CGFloat = 0 }
 
     /// A saved decision, and the merchant's earlier charges it could bring along.
     private struct Decided {
@@ -45,7 +56,7 @@ struct ReviewView: View {
 
     var body: some View {
         let oneSidedIDs = Set(oneSided.map(\.id))
-        let fresh = toReview.map(\.transaction).filter { !oneSidedIDs.contains($0.id) && !pending.isWaiting($0.id) }
+        let fresh = toReview.map(\.transaction).filter { !oneSidedIDs.contains($0.id) && !pending.isWaiting($0.id) && !saved.contains($0.id) }
         let transfers = oneSided.filter { !pending.isWaiting($0.id) }
         let confirmable = fresh.filter { $0.category != nil }
         let waitingCount = fresh.count + transfers.count
@@ -58,9 +69,7 @@ struct ReviewView: View {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     summary(waiting: waitingCount)
 
-                    ForEach(pending.waiting) { item in waitingRow(item) }
-
-                    if waitingCount == 0 && pending.waiting.isEmpty {
+                    if waitingCount == 0 {
                         Text("You're all caught up.")
                             .font(Typeface.body)
                             .foregroundStyle(Palette.inkSecondary)
@@ -122,6 +131,13 @@ struct ReviewView: View {
                     }
                 }
                 .screenColumn()
+                .padding(.bottom, ReviewUndo.clearance)
+                .frame(minHeight: held, alignment: .top)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.visibleRect.maxY
+            } action: { _, bottom in
+                reach.bottom = bottom
             }
             .focusable()
             .focusEffectDisabled()
@@ -153,10 +169,17 @@ struct ReviewView: View {
             }
             .onChange(of: ids, initial: true) { old, new in
                 picked.formIntersection(new)
+                if new.isEmpty { held = 0 }
                 if let expanded, !new.contains(expanded) { self.expanded = nil }
                 if let active, new.contains(active) { return }
                 let index = active.flatMap { old.firstIndex(of: $0) } ?? 0
                 active = new.isEmpty ? nil : new[min(index, new.count - 1)]
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !pending.waiting.isEmpty {
+                ReviewUndo(waiting: pending.waiting, words: { decidedRows[$0]?.words ?? "" }, undo: undo)
+                    .transition(.opacity)
             }
         }
         .background(Palette.canvas)
@@ -169,6 +192,7 @@ struct ReviewView: View {
         .onChange(of: navigator.reviewConfirmRequest) { _, _ in decide(selected, .confirm) }
         .onChange(of: navigator.reviewConfirmAllRequest) { _, _ in decide(confirmable, .confirm) }
         .onChange(of: Set(toReview.compactMap(\.category)), initial: true) { _, inUse in refiling.inUse = inUse }
+        .onChange(of: toReview.map(\.id)) { _, ids in saved.formIntersection(ids) }
         .task(id: toReview.count) {
             loadOneSided()
             #if DEBUG
@@ -186,15 +210,12 @@ struct ReviewView: View {
                 }
             #endif
         }
-        // Saves each decision as its wait runs out, and moves the countdowns.
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(200))
-                // Nothing counting down: leave the page undrawn.
-                guard !pending.waiting.isEmpty else { continue }
-                now = .now
-                save(pending.due(at: now))
-            }
+        // Saves each decision as its wait runs out; the page isn't redrawn until then.
+        .task(id: pending.waiting.first?.savesAt) {
+            guard let savesAt = pending.waiting.first?.savesAt else { return }
+            try? await Task.sleep(for: .seconds(max(0, savesAt.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            save(takeDue(at: max(.now, savesAt)))
         }
         .onDisappear { save(pending.flush()) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
@@ -406,33 +427,6 @@ struct ReviewView: View {
         .accessibilityLabel(label)
     }
 
-    /// A decision in its five seconds: what it'll do, a draining bar, Undo.
-    private func waitingRow(_ item: PendingDecisions.Pending) -> some View {
-        let scale = TextSize.current.scale
-        let left = max(0, item.savesAt.timeIntervalSince(now)) / PendingDecisions.window
-        return HStack(spacing: Spacing.s) {
-            Image(systemName: item.decision == .notTransfer ? "xmark" : "checkmark")
-                .foregroundStyle(Palette.inkSecondary)
-            Text(decidedRows[item.id]?.words ?? "")
-                .font(Typeface.body).foregroundStyle(Palette.inkSecondary).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Capsule().fill(Palette.rule)
-                .frame(width: 80 * scale, height: 3)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(Palette.inkSecondary).frame(width: 80 * scale * left, height: 3)
-                }
-                .accessibilityHidden(true)
-            Button("Undo") {
-                pending.undo(item.id)
-                decidedRows[item.id] = nil
-            }
-        }
-        .padding(.horizontal, Spacing.m)
-        .padding(.vertical, Spacing.s)
-        .background(Palette.surface, in: .rect(cornerRadius: Radius.card))
-        .overlay(Hairline(cornerRadius: Radius.card))
-    }
-
     // MARK: Deciding and saving
 
     /// A category picked on a row: the one it has confirms it.
@@ -449,7 +443,10 @@ struct ReviewView: View {
         }
     }
 
-    private func decide(_ transactions: [Core.Transaction], _ decision: ReviewDecision) {
+    private func decide(_ chosen: [Core.Transaction], _ decision: ReviewDecision) {
+        // A row still fading out takes clicks; it's already decided.
+        let transactions = chosen.filter { !pending.isWaiting($0.id) && !saved.contains($0.id) }
+        guard !transactions.isEmpty else { return }
         for transaction in transactions {
             let words =
                 switch decision {
@@ -461,8 +458,34 @@ struct ReviewView: View {
             decidedRows[transaction.id] = (transaction, words)
             picked.remove(transaction.id)
         }
-        now = .now
-        pending.decide(transactions.map(\.id), decision, at: now)
+        // The row that takes this one's place becomes the active one.
+        if transactions.count == 1 { active = transactions[0].id }
+        // A batch leaves from the top bar, with no row under the pointer to keep.
+        held = transactions.count == 1 ? reach.bottom : 0
+        withAnimation(Motion.change) { pending.decide(transactions.map(\.id), decision, at: .now) }
+    }
+
+    private func undo(_ ids: [UUID]) {
+        withAnimation(Motion.change) {
+            for id in ids {
+                pending.undo(id)
+                decidedRows[id] = nil
+            }
+        }
+    }
+
+    /// The decisions whose wait is over. Their rows are marked saved before they
+    /// stop waiting, as the page can redraw before the save itself runs.
+    private func takeDue(at now: Date) -> [PendingDecisions.Pending] {
+        var rest = pending
+        let due = rest.due(at: now)
+        // One that isn't a transfer may still wait here as a new transaction.
+        let filed = Set(due.filter { $0.decision != .notTransfer }.map(\.id))
+        withAnimation(Motion.change) {
+            saved.formUnion(filed.intersection(toReview.map(\.id)))
+            pending = rest
+        }
+        return due
     }
 
     private func save(_ due: [PendingDecisions.Pending]) {
@@ -498,6 +521,7 @@ struct ReviewView: View {
             // A failed save must not appear in Decided as a success.
             notTransfers = dismissed.sorted().joined(separator: "\n")
             for item in due { decidedRows[item.id] = nil }
+            saved.subtract(due.map(\.id))
             loadOneSided()
             return
         }

@@ -150,7 +150,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
             [
                 GuideEntry(
                     "Review",
-                    "Open a row for its full bank description, a check against current category rules, and how it counts in that month’s budget. The original reason was not saved; pending guesses do not teach their own explanation. Confirming keeps the existing treatment rather than adding spending again. Click a row or tab to the list: ↑↓ moves, Space selects a categorized new transaction, Return toggles details and Esc closes them. Confirm selected or all from the top bar; confirmations, category changes and transfer decisions wait five seconds with Undo."
+                    "Open a row for its full bank description, a check against current category rules, and how it counts in that month’s budget. The original reason was not saved; pending guesses do not teach their own explanation. Confirming keeps the existing treatment rather than adding spending again. Click a row or tab to the list: ↑↓ moves, Space selects a categorized new transaction, Return toggles details and Esc closes them. Confirm selected or all from the top bar. A decided row leaves and the next takes its place; confirmations, category changes and transfer decisions wait five seconds with Undo in a card at the bottom."
                 ),
                 GuideEntry(
                     "Budget controls",
