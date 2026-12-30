@@ -99,7 +99,6 @@ private struct ScreenView: View {
     var body: some View {
         switch navigator.screen {
         case .money, nil: MoneyOverview().perfMark("screen.money")
-        case .goals: GoalsView().perfMark("screen.goals")
         case .spending: SpendingView().perfMark("screen.spending")
         case .transactions: TransactionsView().perfMark("screen.transactions")
         case .life: LifeOverview()

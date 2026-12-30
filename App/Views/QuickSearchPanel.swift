@@ -221,7 +221,7 @@ struct QuickSearchPanel: View {
         case .account: navigator.screen = .money
         case .category: navigator.screen = .spending
         case .goal:
-            if let id = UUID(uuidString: item.id) { navigator.open(goal: id) } else { navigator.screen = .goals }
+            if let id = UUID(uuidString: item.id) { navigator.open(goal: id) } else { navigator.screen = .money }
         case .habit: navigator.screen = .habits
         case .note: navigator.screen = .notes
         case .transaction:

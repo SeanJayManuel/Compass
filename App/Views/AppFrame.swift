@@ -93,7 +93,6 @@ private struct Rail: View {
                         RailRow(screen: .money)
                         RailRow(screen: .spending)
                         RailRow(screen: .transactions)
-                        RailRow(screen: .goals)
                     }
                 }
                 .padding(.top, Spacing.xs)

@@ -4,7 +4,7 @@ A personal, local-first Mac app for money and life plans. Compass tracks net wor
 
 Everything stays on your Mac: no hosted service, no Compass account, no analytics. All amounts are in US dollars.
 
-![The Money overview: net worth over time beside asset allocation, accounts by class, and tiles for flexible spending, goals and items to review](docs/images/money.png)
+![The Money overview: net worth over time beside asset allocation, accounts by class, and flexible spending left this month](docs/images/money.png)
 
 ## What it does
 
@@ -17,7 +17,7 @@ Everything stays on your Mac: no hosted service, no Compass account, no analytic
 
 | Spending | Goals | Life |
 | --- | --- | --- |
-| ![Spending: flexible budget left and fixed bills](docs/images/spending.png) | ![Goals: a list of goals beside one goal's history](docs/images/goals.png) | ![Life: the week's calendar, habits and to-dos](docs/images/life.png) |
+| ![Spending: flexible budget left and fixed bills](docs/images/spending.png) | ![Goals: the list on the Money overview, with one goal open to its history](docs/images/goals.png) | ![Life: the week's calendar, habits and to-dos](docs/images/life.png) |
 
 The screenshots use the made-up demo data (`--seed-demo`).
 

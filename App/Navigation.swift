@@ -6,9 +6,8 @@ import SwiftUI
 enum Screen: Hashable {
     /// New transactions and transfers to check, cleared from the top.
     case review
-    /// Net worth and the accounts under it.
+    /// Net worth, the accounts under it and the goals.
     case money
-    case goals
     case spending
     case transactions
     /// This week's habits, the quarter's goals and the vision, at a glance.
@@ -33,7 +32,6 @@ enum Screen: Hashable {
         switch self {
         case .money, .life: "Overview"
         case .review: "Review"
-        case .goals: "Goals"
         case .spending: "Spending"
         case .transactions: "Transactions"
         case .habits: "Habits"
@@ -46,7 +44,6 @@ enum Screen: Hashable {
         switch self {
         case .money, .life: "square.grid.2x2"
         case .review: "tray"
-        case .goals: "scope"
         case .spending: "cart"
         case .transactions: "list.bullet.rectangle"
         case .habits: "flame"
@@ -58,18 +55,18 @@ enum Screen: Hashable {
     /// The sidebar group it sits in.
     var section: String {
         switch self {
-        case .money, .goals, .spending, .transactions, .review: "Money"
+        case .money, .spending, .transactions, .review: "Money"
         case .life, .habits: "Life"
         case .notes: "Context"
         case .settings: "Compass"
         }
     }
 
-    /// The money overview, spending, transactions and goals: the screens
+    /// The money overview, spending, transactions and Review: the screens
     /// with the add, import and sync buttons.
     var isMoney: Bool {
         switch self {
-        case .money, .goals, .spending, .transactions, .review: true
+        case .money, .spending, .transactions, .review: true
         case .life, .habits, .notes, .settings: false
         }
     }
@@ -80,7 +77,7 @@ enum Screen: Hashable {
 @Observable
 final class Navigator {
     var screen: Screen? = .money
-    /// A goal to open on Goals' next visit, set by the money overview's goal rows.
+    /// A goal for the money overview to open and scroll to, from the search panel.
     var goalToOpen: UUID?
     /// Whether the search panel (⌘K) is up.
     var isSearching = false
@@ -89,7 +86,6 @@ final class Navigator {
     /// Presentation shared by Spending and its controls in the frame.
     var spendingMonth = Month(Day(.now, in: .current))
     var spendingAction: SpendingAction?
-    var newGoalRequest = 0
     var newHabitRequest = 0
     var newNoteRequest = 0
     /// Review publishes counts; the frame requests its existing batch actions.
@@ -98,11 +94,11 @@ final class Navigator {
     var reviewConfirmRequest = 0
     var reviewConfirmAllRequest = 0
 
-    static let order: [Screen] = [.review, .life, .habits, .money, .spending, .transactions, .goals, .notes, .settings]
+    static let order: [Screen] = [.review, .life, .habits, .money, .spending, .transactions, .notes, .settings]
 
     func open(goal id: UUID) {
         goalToOpen = id
-        screen = .goals
+        screen = .money
     }
 
     func step(_ offset: Int) {

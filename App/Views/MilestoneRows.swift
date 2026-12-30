@@ -24,9 +24,11 @@ struct LifeMilestoneRow: View {
 struct MilestoneRow: View {
     let event: Milestone
     var photo: Data?
-    /// The goal rail stacks dates, photos and actions so every item keeps its room.
+    /// A narrow window stacks dates, photos and actions so every item keeps its room.
     var compact = false
-    /// Opens the goal's page. When set, the row's text is a button.
+    /// Whether the goal's details show under the row.
+    var isOpen = false
+    /// Opens the goal's details. When set, the row's text is a button.
     var action: (() -> Void)?
     /// For a reached goal whose reward isn't claimed yet: shows Mark Claimed.
     var onClaim: (() -> Void)?
@@ -40,13 +42,23 @@ struct MilestoneRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.m))
         layout {
             if let action {
-                Button(action: action) { content.contentShape(.rect) }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens the goal")
+                Button(action: action) {
+                    HStack(spacing: Spacing.s) {
+                        content
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(AccountsSmallType.icon)
+                            .foregroundStyle(Palette.inkSecondary)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0)).accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(isOpen ? "Details shown" : "Details hidden")
+                .accessibilityHint(isOpen ? "Hides the goal's details" : "Shows the goal's details")
             } else {
                 content
             }
-            if !compact { Spacer(minLength: 0) }
+            if !compact, action == nil { Spacer(minLength: 0) }
             trailing
         }
         .padding(.vertical, Spacing.s + Spacing.xs)
@@ -124,5 +136,12 @@ struct MilestoneRow: View {
     private var chainDetail: String? {
         guard let months = event.monthsSincePrevious, let previous = event.previousName else { return nil }
         return months <= 1 ? "About a month after \(previous)" : "\(months) months after \(previous)"
+    }
+}
+
+extension Milestone {
+    /// A goal reached whose reward is still waiting to be claimed.
+    var hasRewardToClaim: Bool {
+        kind == .reached && goal.reward != nil && goal.reward?.claimedOn == nil
     }
 }

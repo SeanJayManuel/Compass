@@ -17,10 +17,10 @@ The Workbench frame has a folding sidebar, global search (⌘K), screen controls
 | Screen | Job and content |
 | --- | --- |
 | Review | New transactions and this month's one-sided transfer suggestions. Current category evidence and budget treatment, individual/batch confirmation, five-second Undo, Decided list and visible saving errors |
-| Money | Net worth and Asset allocation side by side when wide; expandable account classes and histories; Flexible left and Goals tiles. Total/By class/Monthly charts, top-bar ranges, scrubbing and goal markers |
+| Money | Net worth and Asset allocation side by side when wide; expandable account classes and histories; Flexible left; Goals. Total/By class/Monthly charts, top-bar ranges, scrubbing and goal markers |
 | Spending | Flexible amount left and pace; planned/actual/remaining income, fixed, flexible, irregular and savings lines; category charges and collapsed monthly transactions. Budget/Over time and month controls; editing, history fill and Categories in ⋯ |
 | Transactions | Lazy day groups, merchant/statement search, category/month/flag filters and refiling. Details beside the list when wide, inline when narrow. A chosen month's figures/categories and six months of income/spending bars; summary is independent of list pagination |
-| Goals | Attention-ordered list and selected goal's details, or a separate detail page when narrow; progress, pace, history, target/projection, funding, milestones, notes and rewards |
+| Goals (on Money) | Attention-ordered list, each goal opening in place to its details; progress, pace, history, target/projection, funding, milestones, notes and rewards |
 | Life | Quarter clock; Sunday–Saturday Calendar day tiles; two-week habit strips beside To do with Admin; This quarter with Coming up; Vision, yearly bets and Living List |
 | Habits | Today's tally, aggregate day grid and each habit's streaks and history. Check-ins and earlier days are edited from Life |
 | Notes | Short standing rules and reasons grouped by topic. Full bodies, editing and deletion; refer to figures elsewhere instead of copying them |

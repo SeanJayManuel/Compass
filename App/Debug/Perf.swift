@@ -136,7 +136,7 @@ extension View {
             // on show), and the one in use is put back afterwards.
             let spendingView = UserDefaults.standard.string(forKey: SpendingChartView.key)
             let screens: [(screen: Screen, name: String, extraMarks: [String], spending: SpendingChartView?)] = [
-                (.life, "life", [], nil), (.habits, "habits", [], nil), (.goals, "goals", [], nil), (.spending, "spending", ["spending.loaded"], .budget),
+                (.life, "life", [], nil), (.habits, "habits", [], nil), (.spending, "spending", ["spending.loaded"], .budget),
                 (.transactions, "transactions", ["transactions.loaded"], nil),
                 (.review, "review", [], nil), (.notes, "notes", [], nil),
                 (.money, "money", [], nil), (.spending, "spending", ["spending.loaded"], .overTime),

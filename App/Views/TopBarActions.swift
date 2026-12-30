@@ -54,11 +54,6 @@ struct TopBarActions: View {
                 // Editing the budget and categories live in the ⋯ menu, so the
                 // row isn't cluttered.
             }
-            if screen == .goals {
-                Button("New goal") { navigator.newGoalRequest += 1 }
-                    .font(Typeface.detail).buttonStyle(.borderless)
-                    .padding(.horizontal, Spacing.xs)
-            }
             if screen == .review {
                 if navigator.reviewSelectedCount > 0 {
                     Button("Confirm \(navigator.reviewSelectedCount)") { navigator.reviewConfirmRequest += 1 }

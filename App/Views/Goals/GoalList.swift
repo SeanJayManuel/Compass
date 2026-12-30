@@ -36,7 +36,7 @@ enum GoalColumns {
     /// The space between each column and the next. Gets there sits further from
     /// Pace, whose figures end at the column's right edge while Gets there
     /// starts at its left, so a smaller gap reads as one run of text. The
-    /// minimums, the gaps (36) and the menu (24 × scale + 8) come to less than
+    /// minimums, the gaps (36) and the menu room (34 × scale + 16) come to less than
     /// the width `regularFrom` sets aside.
     static var gaps: [CGFloat] { [gap, gap, Spacing.m + Spacing.xs] }
     static var barMin: CGFloat { 110 * scale }
@@ -46,14 +46,16 @@ enum GoalColumns {
     /// The list's own width, inside its card, below which rows go `.compact`
     /// even when the screen's column is wide enough for other pages' rows:
     /// the name column's 150 × scale, the other three columns' minimums (362
-    /// × scale), the gaps (36), the menu room (24 × scale + 8) and the rows'
-    /// padding (16) come to 536 × scale + 60, which 700 × scale covers with room to spare from
+    /// × scale), the gaps (36), the menu room (34 × scale + 16) and the rows'
+    /// padding (16) come to 546 × scale + 68, which 700 × scale covers with room to spare from
     /// Small text up. The screen measures it, never a row.
     static var regularFrom: CGFloat { 700 * scale }
     /// The `…` menu, which floats over the row's trailing edge.
     static var menu: CGFloat { 24 * scale }
-    /// Room kept at a row's trailing edge for the menu.
-    static var menuRoom: CGFloat { menu + gap }
+    /// Shows whether the row is open, after the menu.
+    static var chevron: CGFloat { 10 * scale }
+    /// Room kept at a row's trailing edge for the menu and the chevron.
+    static var menuRoom: CGFloat { menu + gap + chevron + gap }
 }
 
 /// Lays out one row's five columns (see `GoalColumns`). The widths depend only
@@ -111,29 +113,29 @@ private struct GoalColumnsLayout: Layout {
     }
 }
 
-/// Active goals as one card of compact rows you can compare. Click a row for
-/// the goal's page; the `…` menu (and right-click) edit or retire it.
-struct GoalList: View {
+/// Active goals as compact rows you can compare. Click a row to open the
+/// goal's details under it; the `…` menu (and right-click) edit or retire it.
+struct GoalList<Details: View>: View {
     let entries: [GoalListEntry]
     let accountNames: [UUID: String]
     let today: Day
-    var selectedID: UUID? = nil
-    let open: (UUID) -> Void
+    let opened: Set<UUID>
+    let toggle: (UUID) -> Void
     let edit: (Goal) -> Void
     let retire: (Goal) -> Void
     let celebrated: (UUID) -> Void
+    @ViewBuilder let details: (Goal) -> Details
     @Environment(\.rowDensity) private var screenDensity
-    /// The list's own width, nil until it's measured (the first pass draws
-    /// the screen's density, then settles).
-    @State private var listWidth: CGFloat?
+    /// Whether the list has less room than its columns need. A flag, not the
+    /// width, so measuring a wide list doesn't draw every row again.
+    @State private var isNarrow = false
 
     /// Compact when the screen says so, or when this table has less room than
     /// its five columns need (a 960 pt window is a regular screen width but a
     /// cramped table).
     private var density: RowDensity {
         if screenDensity == .compact { return .compact }
-        if let listWidth, listWidth < GoalColumns.regularFrom { return .compact }
-        return .regular
+        return isNarrow ? .compact : .regular
     }
 
     var body: some View {
@@ -143,19 +145,24 @@ struct GoalList: View {
                 if index > 0 || density == .regular {
                     Rule().padding(.horizontal, Spacing.s)
                 }
-                row(for: entry)
+                VStack(alignment: .leading, spacing: 0) {
+                    row(for: entry)
+                    // Built only while the goal is open.
+                    if opened.contains(entry.id) { details(entry.goal).padding(.horizontal, Spacing.s) }
+                }
+                .id(GoalRowID(goal: entry.id))
             }
         }
         // The rows read the density settled here, not the screen's.
         .environment(\.rowDensity, density)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
-        } action: {
-            listWidth = $0
+        } action: { width in
+            let narrow = width < GoalColumns.regularFrom
+            if narrow != isNarrow { isNarrow = narrow }
         }
         // Rows pad themselves, so a row's hover wash reaches past its text.
         .padding(.horizontal, -Spacing.s)
-        .card(padding: Spacing.l)
     }
 
     private var header: some View {
@@ -185,11 +192,12 @@ struct GoalList: View {
                 reading: reading,
                 measure: reading.measure(accountNames: accountNames),
                 celebrate: entry.celebrate,
-                selected: entry.id == selectedID,
-                open: { open(entry.id) },
+                isOpen: opened.contains(entry.id),
+                toggle: { toggle(entry.id) },
                 edit: { edit(entry.goal) },
                 retire: { retire(entry.goal) },
-                celebrated: { celebrated(entry.id) }
+                celebrated: { celebrated(entry.id) },
+                shownFraction: entry.celebrate ? GoalListRow.waitingFraction(reading) : reading.barFraction
             )
         } else {
             // A goal the cache hasn't measured yet (just added or edited).
@@ -225,19 +233,22 @@ private struct GoalListRow: View {
     let reading: GoalReading
     let measure: String
     let celebrate: Bool
-    var selected = false
-    let open: () -> Void
+    let isOpen: Bool
+    let toggle: () -> Void
     let edit: () -> Void
     let retire: () -> Void
     let celebrated: () -> Void
 
     @Environment(\.rowDensity) private var density
     @AppStorage(HideAmounts.key) private var amountsHidden = false
-    @State private var shownFraction: Double = 0
+    /// The bar's fill, given its first value by the list so a row draws once.
+    @State var shownFraction: Double
     @State private var hovering = false
+    /// Whether the row is in the scroll view's visible part.
+    @State private var onScreen = false
 
     var body: some View {
-        Button(action: open) {
+        Button(action: toggle) {
             Group {
                 if density == .regular { regular } else { compact }
             }
@@ -246,8 +257,9 @@ private struct GoalListRow: View {
         .buttonStyle(.plain)
         .padding(.vertical, Spacing.s + Spacing.xs)
         .padding(.horizontal, Spacing.s)
-        .background(selected ? Palette.selection : hovering ? Palette.hover : .clear, in: .rect(cornerRadius: Radius.control))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .background(hovering ? Palette.hover : .clear, in: .rect(cornerRadius: Radius.control))
+        .accessibilityValue(isOpen ? "Details shown" : "Details hidden")
+        .accessibilityHint(isOpen ? "Hides the goal's history and figures" : "Shows the goal's history and figures")
         .overlay(alignment: density == .regular ? .trailing : .topTrailing) {
             actions
                 .padding(.trailing, Spacing.s)
@@ -255,21 +267,34 @@ private struct GoalListRow: View {
         }
         .onHover { hovering = $0 }
         .contextMenu { menuItems }
-        .accessibilityAction(named: "Open") { open() }
-        .onAppear {
-            if celebrate {
-                // The one quiet moment: the bar fills, once.
-                shownFraction = max(reading.barFraction - 0.15, 0)
-                let fill = Motion.reduced ? Animation.easeOut(duration: 0.3) : .spring(duration: 0.9, bounce: 0)
-                withAnimation(fill.delay(0.2)) { shownFraction = 1 }
-                celebrated()
-            } else {
-                shownFraction = reading.barFraction
-            }
+        // The goals sit below the fold, so the fill waits until its row is seen.
+        .onScrollVisibilityChange(threshold: 0.8) { visible in
+            onScreen = visible
+            celebrateIfSeen()
         }
+        .onChange(of: celebrate) { _, _ in celebrateIfSeen() }
         .onChange(of: reading.barFraction) { _, new in
+            guard !celebrate else { return }
             withAnimation(Motion.change) { shownFraction = new }
         }
+    }
+
+    /// Just short of full, so there's something left to fill.
+    private var waitingFraction: Double { Self.waitingFraction(reading) }
+    static func waitingFraction(_ reading: GoalReading) -> Double { max(reading.barFraction - 0.15, 0) }
+
+    /// The one quiet moment: the bar fills, once.
+    private func celebrateIfSeen() {
+        guard celebrate, onScreen else { return }
+        // Drawn short of full first, on its own: a bar already at the end (the
+        // goal was reached with the row in view) would otherwise not move.
+        shownFraction = waitingFraction
+        let fill = Motion.reduced ? Animation.easeOut(duration: 0.3) : .spring(duration: 0.9, bounce: 0)
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            withAnimation(fill) { shownFraction = 1 }
+        }
+        celebrated()
     }
 
     // MARK: Regular: five aligned columns
@@ -364,7 +389,7 @@ private struct GoalListRow: View {
                 Spacer(minLength: Spacing.s)
                 StatusLabel(text: reading.status.text, symbol: reading.status.symbol, tone: reading.status.tone)
             }
-            .padding(.trailing, GoalColumns.menu + Spacing.s)
+            .padding(.trailing, GoalColumns.menuRoom)
             meter
             if let line = reading.compactLine {
                 Text(line).font(Typeface.detail).monospacedDigit().foregroundStyle(Palette.inkSecondary).privateAmount()
@@ -375,8 +400,16 @@ private struct GoalListRow: View {
     // MARK: Actions
 
     private var actions: some View {
-        RowActionsMenu(label: "Actions for \(goal.name)") { menuItems }
-            .frame(width: GoalColumns.menu)
+        HStack(spacing: GoalColumns.gap) {
+            RowActionsMenu(label: "Actions for \(goal.name)") { menuItems }
+                .frame(width: GoalColumns.menu)
+            Image(systemName: "chevron.right").font(AccountsSmallType.icon)
+                .foregroundStyle(Palette.inkSecondary)
+                .rotationEffect(.degrees(isOpen ? 90 : 0))
+                .frame(width: GoalColumns.chevron)
+                // A click on it is a click on the row.
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder

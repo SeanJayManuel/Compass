@@ -2,7 +2,7 @@ import Core
 import Foundation
 import SwiftUI
 
-/// How one goal reads on the list and on its page: its standing in words,
+/// How one goal reads in its row and its details: its standing in words,
 /// what it measures, and its figures as text. Presentation only; every
 /// number comes from `GoalProgress`.
 struct GoalReading {

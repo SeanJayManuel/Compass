@@ -32,8 +32,8 @@
             DataEnvironment.current == .sandbox && CommandLine.arguments.contains("--scroll-test")
         }
 
-        /// `--open-goal "<name>"`: Goals opens on the page of the goal with that
-        /// name, so a snapshot can render it. Sandbox only.
+        /// `--open-goal "<name>"`: the Money overview opens the goal with that
+        /// name and scrolls to it, so a snapshot can render it. Sandbox only.
         static var openGoalName: String? {
             guard DataEnvironment.current == .sandbox else { return nil }
             let arguments = CommandLine.arguments

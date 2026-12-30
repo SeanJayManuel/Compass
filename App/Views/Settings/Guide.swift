@@ -31,7 +31,6 @@ enum GuideTopic: String, CaseIterable, Identifiable {
         case .money: self = .money
         case .spending, .review: self = .spending
         case .transactions: self = .transactions
-        case .goals: self = .goals
         case .notes: self = .notes
         case .settings: self = .sync
         }
@@ -210,7 +209,7 @@ enum GuideTopic: String, CaseIterable, Identifiable {
             [
                 GuideEntry(
                     "Opening a goal",
-                    "In a wide window, the list stays beside the chosen goal's details. In a narrow window, a goal opens as a page; Goals, Esc or ⌘[ returns to the list. New goal is always at the top."
+                    "Goals sit at the bottom of the Money overview. Click one to open its history, figures, what it paid for, earlier steps and reward under its row, and click again to close it. Reached and retired goals fold away below the list; a reward still to claim stays in view."
                 ),
                 GuideEntry(
                     "Kinds of goal",

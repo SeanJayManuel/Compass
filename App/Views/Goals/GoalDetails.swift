@@ -2,20 +2,19 @@ import AppKit
 import Core
 import SwiftUI
 
-/// One goal's page: where it stands, its history against the target, the
-/// figures behind its pace, its chain of earlier goals, and its reward.
-/// Shown beside the list, or as its own page in narrow windows.
-struct GoalDetailView: View {
+/// What a goal opens to, under its row: its history against the target, the
+/// figures behind its pace, what it paid for, its chain of earlier goals, and
+/// its reward. The row above already names it and says where it stands.
+struct GoalDetails: View {
     let goal: Goal
     let progress: GoalProgress?
     let goals: [Goal]
     let accountNames: [UUID: String]
     let photo: Data?
     let today: Day
-    var showsBackButton = true
-    let back: () -> Void
+    /// What it measures and its menu, for a reached goal, whose row has neither.
+    var showsHeader = false
     let edit: () -> Void
-    let retire: () -> Void
     let claim: () -> Void
     let addPhoto: () -> Void
 
@@ -29,7 +28,7 @@ struct GoalDetailView: View {
     @State private var paidFor: [Core.Transaction] = []
     @State private var toMove: Decimal = 0
 
-    /// The ranges the page offers. A goal that was reached long ago only
+    /// The ranges the chart offers. A goal that was reached long ago only
     /// offers ranges long enough to include the day it was reached.
     private var ranges: [TimeRange] {
         let all: [TimeRange] = [.oneYear, .fiveYears, .all]
@@ -40,30 +39,26 @@ struct GoalDetailView: View {
     private var range: TimeRange { ranges.contains(storedRange) ? storedRange : ranges.first ?? .all }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            if showsBackButton { backButton }
+        VStack(alignment: .leading, spacing: Spacing.l) {
             if let progress {
                 let reading = GoalReading(goal: goal, progress: progress, today: today)
-                VStack(alignment: .leading, spacing: Spacing.m) {
-                    header(reading)
-                    figure(reading)
-                }
-                .card(padding: Spacing.l)
-                chartCard(progress)
-                figuresCard(reading)
-                paidForCard
-                stepsCard
-                rewardCard
+                if showsHeader || !goal.note.isEmpty { header(reading) }
+                history(progress, reading)
+                figures(reading)
+                paidForSection
+                steps
             } else {
-                header(nil)
                 HStack(spacing: Spacing.m) {
                     ProgressView().controlSize(TextSize.current.scale > 1 ? .regular : .small)
                     Text("Working out progress for \(goal.name)…").font(Typeface.body).foregroundStyle(Palette.inkSecondary)
                 }
-                rewardCard
             }
+            rewardSection
         }
-        // What the goal measures can change under the page (an edit, a refresh), so reload with it.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, Spacing.s)
+        .padding(.bottom, Spacing.l)
+        // What the goal measures can change while it's open (an edit, a refresh), so reload with it.
         .task(id: SeriesKey(goal: goal, latest: cache.breakdown.last?.total, days: cache.breakdown.count)) {
             series = await cache.series(for: goal)
             let ledger = (try? CompassStore(context: context).goalLedger()) ?? GoalFunding.Ledger()
@@ -80,85 +75,37 @@ struct GoalDetailView: View {
 
     // MARK: Header
 
-    private var backButton: some View {
-        HStack {
-            Button(action: back) { Label("Goals", systemImage: "chevron.left") }
-                .linkButton()
-                .keyboardShortcut("[", modifiers: .command)
-                .help("Back to Goals (⌘[)")
-            // Esc goes back too, whatever has focus.
-            Button("Back", action: back)
-                .keyboardShortcut(.cancelAction)
-                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
-        }
-    }
-
-    private func header(_ reading: GoalReading?) -> some View {
-        let status = reading.map { StatusLabel(text: $0.status.text, symbol: $0.status.symbol, tone: $0.status.tone) }
-        let menu = RowActionsMenu(label: "Actions for \(goal.name)") {
-            Button("Edit Goal…", action: edit)
-            if goal.status == .active { Button("Retire Goal…", action: retire) }
-        }
-        return Group {
-            if density == .regular {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.m) {
-                    titleBlock(reading)
-                    Spacer(minLength: Spacing.m)
-                    if let status { status }
-                    menu
-                }
-            } else {
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    HStack(alignment: .firstTextBaseline) {
-                        if let status { status }
-                        Spacer()
-                        menu
-                    }
-                    titleBlock(reading)
-                }
-            }
-        }
-    }
-
-    private func titleBlock(_ reading: GoalReading?) -> some View {
+    private func header(_ reading: GoalReading) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(goal.name).font(Typeface.title).foregroundStyle(Palette.ink)
-            if let reading {
-                let caption = Text(reading.measure(accountNames: accountNames))
-                    .font(Typeface.body).foregroundStyle(Palette.inkSecondary)
-                if reading.isFIRE { caption.privateAmount() } else { caption }
+            if showsHeader {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.m) {
+                    let caption = Text(reading.measure(accountNames: accountNames))
+                        .font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
+                    if reading.isFIRE { caption.privateAmount() } else { caption }
+                    Spacer(minLength: Spacing.s)
+                    Button("Edit Goal…", action: edit).linkButton().font(Typeface.detail)
+                }
             }
             if !goal.note.isEmpty {
                 Text(goal.note).font(Typeface.body).italic().foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    // MARK: The figure
-
-    private func figure(_ reading: GoalReading) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(reading.figure.wholeDollars)
-                .font(Typeface.figure).monospacedDigit().foregroundStyle(Palette.ink).privateAmount()
-            Text(reading.toGoLine)
-                .font(Typeface.body).monospacedDigit().foregroundStyle(Palette.inkSecondary).privateAmount()
-        }
-        .padding(.vertical, Spacing.xs)
     }
 
     // MARK: History
 
-    private func chartCard(_ progress: GoalProgress) -> some View {
+    private func history(_ progress: GoalProgress, _ reading: GoalReading) -> some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            HStack {
-                Text("History").font(Typeface.section).foregroundStyle(Palette.ink)
-                Spacer()
-                HStack(spacing: Spacing.xs) {
-                    ForEach(ranges, id: \.self) { option in
-                        Button(option.rawValue) { withAnimation(Motion.change) { storedRange = option } }
-                            .buttonStyle(RangeButtonStyle(selected: option == range))
-                    }
+            if density == .regular {
+                HStack(alignment: .top, spacing: Spacing.m) {
+                    figure(reading)
+                    Spacer(minLength: Spacing.s)
+                    rangeButtons
                 }
+            } else {
+                figure(reading)
+                rangeButtons
             }
             let drawn = series.map { NetWorthSeries.averaged(NetWorthSeries.trim($0, to: range, endingOn: today), toAtMost: 240) }
             Group {
@@ -175,11 +122,28 @@ struct GoalDetailView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .frame(height: 260 * TextSize.current.scale)
+            .frame(height: 200 * TextSize.current.scale)
             // What the lines mean, on hover rather than as a paragraph under the chart.
             .help(drawn.flatMap { $0.count > 1 ? chartNote(progress, start: $0.first?.day) : nil } ?? "")
         }
-        .card(padding: Spacing.l)
+    }
+
+    private func figure(_ reading: GoalReading) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(reading.figure.wholeDollars)
+                .font(Typeface.heading).monospacedDigit().foregroundStyle(Palette.ink).privateAmount()
+            Text(reading.toGoLine)
+                .font(Typeface.detail).monospacedDigit().foregroundStyle(Palette.inkSecondary).privateAmount()
+        }
+    }
+
+    private var rangeButtons: some View {
+        HStack(spacing: Spacing.xs) {
+            ForEach(ranges, id: \.self) { option in
+                Button(option.rawValue) { withAnimation(Motion.change) { storedRange = option } }
+                    .buttonStyle(RangeButtonStyle(selected: option == range))
+            }
+        }
     }
 
     /// What the chart's lines mean, for the ones that carry no label of their own.
@@ -196,7 +160,7 @@ struct GoalDetailView: View {
 
     // MARK: Figures
 
-    private func figuresCard(_ reading: GoalReading) -> some View {
+    private func figures(_ reading: GoalReading) -> some View {
         let rows: [(String, String)] = [
             reading.needsSentence.map { ("Needs", $0) },
             reading.paceSentence.map { ("Pace", $0) },
@@ -215,7 +179,6 @@ struct GoalDetailView: View {
                         }
                     }
                 }
-                .card(padding: Spacing.l)
             }
         }
     }
@@ -230,10 +193,10 @@ struct GoalDetailView: View {
     /// Spending the goal paid for, out of the budget, and what's still to
     /// move out of its accounts (progress already leaves that out).
     @ViewBuilder
-    private var paidForCard: some View {
+    private var paidForSection: some View {
         if !paidFor.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.s) {
-                Text("Paid for").font(Typeface.section).foregroundStyle(Palette.ink)
+                Text("Paid for").font(Typeface.body.weight(.semibold)).foregroundStyle(Palette.ink)
                 if toMove > 0 {
                     let from = fundAccounts.isEmpty ? "the goal's account" : fundAccounts.joined(separator: " or ")
                     Text("\(toMove.dollars) still to move out of \(from) to cover it. Progress already leaves it out.")
@@ -254,30 +217,28 @@ struct GoalDetailView: View {
                     Text("And \(paidFor.count - 8) more").font(Typeface.detail).foregroundStyle(Palette.inkSecondary)
                 }
             }
-            .card(padding: Spacing.l)
         }
     }
 
     // MARK: Steps
 
     @ViewBuilder
-    private var stepsCard: some View {
+    private var steps: some View {
         let chain = GoalLifecycle.chain(endingWith: goal, in: goals)
         if chain.count > 1 {
             let events = Dictionary(
                 uniqueKeysWithValues: GoalLifecycle.milestones(in: goals)
                     .filter { $0.kind == .reached }.map { ($0.goal.id, $0) })
             VStack(alignment: .leading, spacing: 0) {
-                Text("Steps").font(Typeface.section).foregroundStyle(Palette.ink).padding(.bottom, Spacing.xs)
+                Text("Steps").font(Typeface.body.weight(.semibold)).foregroundStyle(Palette.ink).padding(.bottom, Spacing.xs)
                 ForEach(chain) { step in
                     if let event = events[step.id] {
-                        MilestoneRow(event: event)
+                        MilestoneRow(event: event, compact: density == .compact)
                     } else {
                         pendingStep(step)
                     }
                 }
             }
-            .card(padding: Spacing.l)
         }
     }
 
@@ -296,10 +257,10 @@ struct GoalDetailView: View {
     // MARK: Reward
 
     @ViewBuilder
-    private var rewardCard: some View {
+    private var rewardSection: some View {
         if let reward = goal.reward {
             VStack(alignment: .leading, spacing: Spacing.s) {
-                Text("Reward").font(Typeface.section).foregroundStyle(Palette.ink)
+                Text("Reward").font(Typeface.body.weight(.semibold)).foregroundStyle(Palette.ink)
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
                     Text(reward.name).font(Typeface.body).foregroundStyle(Palette.ink)
                     if let cost = reward.cost {
@@ -308,7 +269,6 @@ struct GoalDetailView: View {
                 }
                 rewardState(reward)
             }
-            .card(padding: Spacing.l)
         }
     }
 
