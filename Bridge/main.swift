@@ -9,7 +9,7 @@
 // COMPASS_PORT, COMPASS_KEY and COMPASS_BUNDLE_ID. Stdout carries only
 // JSON-RPC; anything else goes to stderr.
 
-import Foundation
+import AppKit
 
 let environment = ProcessInfo.processInfo.environment
 guard let port = environment["COMPASS_PORT"], let key = environment["COMPASS_KEY"] else {
@@ -42,6 +42,15 @@ let appURL: URL? = {
     let app = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     return app.pathExtension == "app" ? app : nil
 }()
+
+/// Whether that Compass is running. Checks the process too, since the list
+/// can lag behind in a tool with no run loop.
+func isCompassRunning() -> Bool {
+    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains { app in
+        (appURL == nil || app.bundleURL?.resolvingSymlinksInPath().path == appURL?.path)
+            && kill(app.processIdentifier, 0) == 0
+    }
+}
 
 func openCompass() {
     let open = Process()
@@ -106,7 +115,8 @@ func forward(_ line: Data) async -> Data? {
             default: return failure(for: line, "Compass answered with HTTP \(status).")
             }
         } catch {
-            if !opened {
+            // Opening a running Compass would bring up its window, as a Dock click does.
+            if !opened, !isCompassRunning() {
                 log("Compass isn't answering; opening it in the background")
                 openCompass()
                 opened = true

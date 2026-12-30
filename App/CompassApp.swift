@@ -6,6 +6,7 @@ import SwiftUI
 @main
 struct CompassApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
     private let environment = DataEnvironment.current
     private let container: ModelContainer
     @State private var lock = AppLock()
@@ -95,6 +96,9 @@ struct CompassApp: App {
         // Always open the window at launch, even if it was closed before
         // quitting, unless Claude's bridge opened Compass in the background.
         .defaultLaunchBehavior(LaunchMode.inBackground ? .suppressed : .presented)
+        .onChange(of: LaunchMode.inBackground, initial: true) {
+            delegate.openMainWindow = { openWindow(id: "main") }
+        }
         .commands {
             SettingsCommands(navigator: navigator)
             RailCommands()
@@ -107,8 +111,18 @@ struct CompassApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var openMainWindow: (() -> Void)?
+
     /// Closing the window leaves Compass running (and locked), so Claude can still reach it.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Clicking the Dock icon with no window open opens it. SwiftUI does this
+    /// itself except after a background launch, whose `.suppressed` lasts until quit.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !hasVisibleWindows, let openMainWindow else { return true }
+        openMainWindow()
+        return false
+    }
 }
 
 /// How this launch began.
