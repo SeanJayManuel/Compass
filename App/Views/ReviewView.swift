@@ -463,6 +463,9 @@ struct ReviewView: View {
         // A batch leaves from the top bar, with no row under the pointer to keep.
         held = transactions.count == 1 ? reach.bottom : 0
         withAnimation(Motion.change) { pending.decide(transactions.map(\.id), decision, at: .now) }
+        // The row leaves and the card is far from it, so VoiceOver says both.
+        let said = transactions.count == 1 ? decidedRows[transactions[0].id]?.words ?? "" : "\(transactions.count.formatted()) decided"
+        AccessibilityNotification.Announcement("\(said). Undo for \(Int(PendingDecisions.window)) seconds.").post()
     }
 
     private func undo(_ ids: [UUID]) {
